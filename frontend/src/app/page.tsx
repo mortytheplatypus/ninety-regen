@@ -16,6 +16,7 @@ export default function Home() {
     <main className="p-8">
       <h1 className="text-2xl font-semibold">Ninety</h1>
       <p>Backend /health: {health}</p>
+      <a href="/data" className="underline">View data</a>
     </main>
   );
 }
