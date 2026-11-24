@@ -1,8 +1,29 @@
 import os
 from datetime import datetime
+from urllib.parse import quote_plus
+
+from dotenv import load_dotenv
+
+load_dotenv()
 
 APP_NOW = datetime.fromisoformat(os.getenv("APP_NOW", "2026-11-11T15:00:00Z").replace("Z", "+00:00"))
 APP_CLOCK = os.getenv("APP_CLOCK", "frozen")  # "frozen" | "live"
 COMPANY_TZ = "America/Chicago"
 
-DATABASE_URL = os.getenv("DATABASE_URL", "postgresql+asyncpg://ninety:ninety@localhost:5432/ninety")
+def require_env(variable_name: str) -> str:
+    value = os.getenv(variable_name)
+    if not value:
+        raise RuntimeError(f"{variable_name} is not set. Add it to .env (see .env.example).")
+    return value
+
+DB_USER = require_env("DB_USER")
+DB_PASSWORD = require_env("DB_PASSWORD")
+DB_HOST = require_env("DB_HOST")
+DB_PORT = require_env("DB_PORT")
+DB_NAME = require_env("DB_NAME")
+
+# quote_plus so passwords containing @ : / % etc. don't break the URL
+DATABASE_URL = (
+    f"postgresql+asyncpg://{quote_plus(DB_USER)}:{quote_plus(DB_PASSWORD)}"
+    f"@{DB_HOST}:{DB_PORT}/{DB_NAME}"
+)
