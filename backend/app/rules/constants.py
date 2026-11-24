@@ -1,0 +1,18 @@
+"""Shared names for values that appear in the seed data, the API and the rules report."""
+
+# Measurable and Rock status
+ON_TRACK = "on_track"
+OFF_TRACK = "off_track"
+PENDING = "pending"  # Measurable only: current week, no score yet
+COMPLETE = "complete"  # Rock only
+
+# Measurable goal types
+AT_LEAST = "at_least"
+AT_MOST = "at_most"
+BETWEEN = "between"
+EXACTLY = "exactly"
+
+# To-Do completion target, in percent
+TODO_TARGET_PERCENT = 90
+
+PERCENT_MAX = 100

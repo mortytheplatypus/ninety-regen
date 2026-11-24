@@ -13,16 +13,20 @@ from app.core.config import DATABASE_URL
 SEED_FILE = Path(os.getenv("SEED_FILE", Path(__file__).resolve().parents[2] / "db" / "seed.json"))
 
 
-def ts(s):
-    return datetime.fromisoformat(s.replace("Z", "+00:00")) if s else None
+def parse_timestamp(text: str | None) -> datetime | None:
+    if not text:
+        return None
+    return datetime.fromisoformat(text.replace("Z", "+00:00"))
 
 
-def d(s):
-    return date.fromisoformat(s)
+def parse_date(text: str) -> date:
+    return date.fromisoformat(text)
 
 
-def num(v):
-    return None if v is None else Decimal(str(v))
+def to_decimal_or_none(number) -> Decimal | None:
+    if number is None:
+        return None
+    return Decimal(str(number))
 
 
 async def load(conn, s):
@@ -40,25 +44,25 @@ async def load(conn, s):
               [(m["team_id"], m["user_id"]) for m in s["memberships"]])
     await ins("INSERT INTO measurables VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)",
               [(m["id"], m["team_id"], m["name"], m["owner_id"], m["unit"], m["goal"]["type"],
-                num(m["goal"].get("value")), num(m["goal"].get("min")), num(m["goal"].get("max")))
+                to_decimal_or_none(m["goal"].get("value")), to_decimal_or_none(m["goal"].get("min")), to_decimal_or_none(m["goal"].get("max")))
                for m in s["measurables"]])
     await ins("INSERT INTO measurable_scores VALUES ($1,$2,$3)",
-              [(x["measurable_id"], d(x["week_start"]), num(x["value"])) for x in s["scores"]])
+              [(x["measurable_id"], parse_date(x["week_start"]), to_decimal_or_none(x["value"])) for x in s["scores"]])
     await ins("INSERT INTO rocks VALUES ($1,$2,$3,$4,$5,$6)",
               [(r["id"], r["team_id"], r["title"], r["owner_id"], r["quarter"], r["status"]) for r in s["rocks"]])
     await ins("INSERT INTO milestones VALUES ($1,$2,$3,$4,$5)",
-              [(m["id"], m["rock_id"], m["title"], d(m["due_date"]), m["done"]) for m in s["milestones"]])
+              [(m["id"], m["rock_id"], m["title"], parse_date(m["due_date"]), m["done"]) for m in s["milestones"]])
     await ins("INSERT INTO issues VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)",
-              [(i["id"], i["team_id"], i["title"], i["owner_id"], i["priority"], ts(i["created_at"]),
-                ts(i["solved_at"]), i["resolution_note"],
+              [(i["id"], i["team_id"], i["title"], i["owner_id"], i["priority"], parse_timestamp(i["created_at"]),
+                parse_timestamp(i["solved_at"]), i["resolution_note"],
                 i["source"] and i["source"]["measurable_id"],
-                i["source"] and d(i["source"]["week_start"])) for i in s["issues"]])
+                i["source"] and parse_date(i["source"]["week_start"])) for i in s["issues"]])
     await ins("INSERT INTO todos VALUES ($1,$2,$3,$4,$5,$6,$7,$8)",
-              [(t["id"], t["team_id"], t["title"], t["owner_id"], d(t["due_date"]), ts(t["done_at"]),
-                t["source_issue_id"], ts(t["created_at"])) for t in s["todos"]])
+              [(t["id"], t["team_id"], t["title"], t["owner_id"], parse_date(t["due_date"]), parse_timestamp(t["done_at"]),
+                t["source_issue_id"], parse_timestamp(t["created_at"])) for t in s["todos"]])
     # seeded meetings are over: park them on the last section
     await ins("INSERT INTO meetings VALUES ($1,$2,$3,'conclude',$4,$4,$5,NULL)",
-              [(m["id"], m["team_id"], m["facilitator_id"], ts(m["started_at"]), ts(m["ended_at"]))
+              [(m["id"], m["team_id"], m["facilitator_id"], parse_timestamp(m["started_at"]), parse_timestamp(m["ended_at"]))
                for m in s["meetings"]])
     await ins("INSERT INTO meeting_attendees VALUES ($1,$2)",
               [(m["id"], u) for m in s["meetings"] for u in m["attendee_ids"]])
