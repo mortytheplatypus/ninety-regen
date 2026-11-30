@@ -1,31 +1,68 @@
 "use client";
 
+import { useState } from "react";
+
 import { Button } from "@/components/ui/button";
-import { useUsers } from "@/lib/queries";
+import { apiSend } from "@/lib/api";
 import { setUserId } from "@/lib/session";
-import type { Role } from "@/lib/types";
+import type { Member } from "@/lib/types";
 
-const ROLE_LABEL: Record<Role, string> = { admin: "Admin", team_member: "Team Member", observer: "Observer" };
+const FIELD = "w-full rounded-md border bg-background px-3 py-2 text-sm";
 
-/** Seeded user picker: the brief allows this instead of sign-up. */
+/** Email + password. The server answers with an HttpOnly session cookie; we keep only the user id (for UI state). */
 export function SignIn() {
-  const users = useUsers();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
+
   return (
-    <main className="mx-auto w-full max-w-md space-y-4 p-6">
+    <main className="mx-auto w-full max-w-sm space-y-4 p-6">
       <h1 className="text-xl font-semibold">Sign in</h1>
-      <p className="text-sm text-muted-foreground">Pick a seeded user. Each browser can be a different user.</p>
-      {users.isPending && <p className="text-sm">Loading…</p>}
-      {users.isError && <p className="text-sm text-destructive">Couldn&apos;t reach the server: {users.error.message}</p>}
-      <ul className="space-y-1">
-        {users.data?.map((u) => (
-          <li key={u.id}>
-            <Button variant="outline" className="w-full justify-between" onClick={() => setUserId(u.id)}>
-              <span>{u.name}</span>
-              <span className="text-xs text-muted-foreground">{ROLE_LABEL[u.role]}</span>
-            </Button>
-          </li>
-        ))}
-      </ul>
+      <form
+        className="space-y-3"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          setPending(true);
+          setError(null);
+          try {
+            const { user } = await apiSend<{ user: Member }>("POST", "/auth/login", { email, password });
+            setUserId(user.id);
+          } catch (err) {
+            setError(err instanceof Error ? err.message : "Couldn't sign in");
+          } finally {
+            setPending(false);
+          }
+        }}
+      >
+        <label className="block space-y-1 text-sm">
+          <span>Email</span>
+          <input type="email" required autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} className={FIELD} />
+        </label>
+        <label className="block space-y-1 text-sm">
+          <span>Password</span>
+          <input
+            type="password"
+            required
+            autoComplete="current-password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            className={FIELD}
+          />
+        </label>
+        {error && (
+          <p role="alert" className="text-sm text-destructive">
+            {error}
+          </p>
+        )}
+        <Button type="submit" className="w-full" disabled={pending}>
+          Sign in
+        </Button>
+      </form>
+      <p className="text-xs text-muted-foreground">
+        Demo: any seeded user (e.g. avery@acme.test, an Admin) with the password <code>ninety</code>. Use a second browser
+        or a private window to be a second user.
+      </p>
     </main>
   );
 }

@@ -9,11 +9,13 @@ export class ApiError extends Error {
   }
 }
 
-async function request(method: string, path: string, userId: string | null, body?: unknown): Promise<Response> {
-  const headers: Record<string, string> = {};
-  if (userId) headers["X-User-Id"] = userId;
-  if (body !== undefined) headers["Content-Type"] = "application/json";
-  const res = await fetch(`${API_URL}/api${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+async function request(method: string, path: string, body?: unknown): Promise<Response> {
+  const res = await fetch(`${API_URL}/api${path}`, {
+    method,
+    credentials: "include", // sends the HttpOnly session cookie set by POST /api/auth/login
+    headers: body === undefined ? undefined : { "Content-Type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
   if (!res.ok) {
     const data = await res.json().catch(() => null);
     // FastAPI validation errors put a list in `detail`; show its first message.
@@ -23,18 +25,13 @@ async function request(method: string, path: string, userId: string | null, body
   return res;
 }
 
-/** GET /api{path} as `userId`. Throws ApiError carrying the server's `detail` on non-2xx. */
-export async function apiGet<T>(path: string, userId: string | null): Promise<T> {
-  return (await request("GET", path, userId)).json();
+/** GET /api{path} as the signed-in user. Throws ApiError carrying the server's `detail` on non-2xx. */
+export async function apiGet<T>(path: string): Promise<T> {
+  return (await request("GET", path)).json();
 }
 
-/** PUT/POST/PATCH/DELETE /api{path} as `userId`. Returns the parsed body, or undefined for 204. */
-export async function apiSend<T = void>(
-  method: "PUT" | "POST" | "PATCH" | "DELETE",
-  path: string,
-  userId: string | null,
-  body?: unknown,
-): Promise<T> {
-  const res = await request(method, path, userId, body);
+/** PUT/POST/PATCH/DELETE /api{path} as the signed-in user. Returns the parsed body, or undefined for 204. */
+export async function apiSend<T = void>(method: "PUT" | "POST" | "PATCH" | "DELETE", path: string, body?: unknown): Promise<T> {
+  const res = await request(method, path, body);
   return res.status === 204 ? (undefined as T) : res.json();
 }

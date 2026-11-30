@@ -1,11 +1,14 @@
 """Team page reads over HTTP, at the seed's frozen "now" (2026-11-11 09:00 Chicago)."""
 import pytest
 
+from app.auth import make_token
+
 TEAM_SECTIONS = ["scorecard", "issues", "issues?state=solved", "todos", "rocks", "members"]
 
 
 def as_user(user_id):
-    return {"X-User-Id": user_id}
+    """Signed in as user_id: a real session token, sent as a Bearer header."""
+    return {"Authorization": f"Bearer {make_token(user_id)}"}
 
 
 async def test_me_lists_own_teams_or_all_for_admin(api):
@@ -18,8 +21,9 @@ async def test_me_lists_own_teams_or_all_for_admin(api):
     assert {t["id"] for t in admin_teams} == {"team_lead", "team_sales", "team_ops"}
 
 
-async def test_users_list_for_sign_in(api):
-    users = (await api.get("/api/users")).json()
+async def test_users_needs_sign_in_and_hides_emails(api):
+    assert (await api.get("/api/users")).status_code == 401
+    users = (await api.get("/api/users", headers=as_user("u5"))).json()
     assert [u["id"] for u in users][:3] == ["u1", "u2", "u3"] and len(users) == 9
     assert set(users[0]) == {"id", "name", "role"}  # no emails
 

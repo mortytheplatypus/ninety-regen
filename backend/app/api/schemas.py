@@ -201,3 +201,14 @@ class AdvanceIn(BaseModel):
 
 class RatingIn(BaseModel):
     rating: Annotated[int, Field(ge=1, le=10)]
+
+
+class LoginIn(BaseModel):
+    email: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=320)]
+    password: Annotated[str, StringConstraints(min_length=1, max_length=200)]
+
+
+class LoginOut(BaseModel):
+    access_token: str  # the same JWT that's set as the HttpOnly cookie, for clients that send it as Bearer
+    token_type: Literal["bearer"] = "bearer"
+    user: Member

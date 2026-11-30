@@ -3,11 +3,11 @@ u3 member of lead, u4 member of lead+ops, u5 observer on lead, u7 observer on sa
 import pytest
 from fastapi import HTTPException
 
-from app.deps import check_team_access, get_current_user
+from app.deps import check_team_access, load_user
 
 
 async def status_of(conn, user_id, team_id, write=False):
-    user = await get_current_user(user_id, conn)
+    user = await load_user(conn, user_id)
     try:
         await check_team_access(conn, user, team_id, write)
     except HTTPException as e:
@@ -38,8 +38,8 @@ async def test_admin_of_another_company_is_refused(conn):
     assert await status_of(conn, "ux", "team_lead") == 403
 
 
-@pytest.mark.parametrize("header", [None, "", "nobody"])
-async def test_unknown_user_is_401(conn, header):
+@pytest.mark.parametrize("user_id", [None, "", "nobody"])
+async def test_unknown_user_is_401(conn, user_id):
     with pytest.raises(HTTPException) as e:
-        await get_current_user(header, conn)
+        await load_user(conn, user_id)
     assert e.value.status_code == 401

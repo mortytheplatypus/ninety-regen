@@ -1,18 +1,27 @@
 """Who is calling, and may they touch this team? Every route gets its permission from here (brief 2.4)."""
-from fastapi import Depends, Header, HTTPException
+from fastapi import Depends, HTTPException
+from starlette.requests import HTTPConnection
 
+from app.auth import COOKIE, user_id_from_token
 from app.db import get_conn
 from app.rules.constants import ADMIN, OBSERVER
 
 
-async def get_current_user(x_user_id: str | None = Header(default=None), conn=Depends(get_conn)) -> dict:
-    # shortcut: trusts the X-User-Id header, so a caller can claim any user; replace with real login in the auth step.
+async def load_user(conn, user_id: str | None) -> dict:
     user = None
-    if x_user_id:
-        user = await conn.fetchrow("SELECT id, company_id, name, role FROM users WHERE id = $1", x_user_id)
+    if user_id:
+        user = await conn.fetchrow("SELECT id, company_id, name, role FROM users WHERE id = $1", user_id)
     if user is None:
-        raise HTTPException(401, "unknown user")
+        raise HTTPException(401, "not signed in")
     return dict(user)
+
+
+async def get_current_user(http: HTTPConnection, conn=Depends(get_conn)) -> dict:
+    """The signed-in user, from `Authorization: Bearer <jwt>` or the session cookie. 401 otherwise.
+    Works for HTTP requests and WebSocket handshakes alike."""
+    auth = http.headers.get("authorization", "")
+    token = auth[7:] if auth.lower().startswith("bearer ") else http.cookies.get(COOKIE)
+    return await load_user(conn, user_id_from_token(token))
 
 
 async def check_team_access(conn, user: dict, team_id: str, write: bool = False) -> None:

@@ -1,15 +1,18 @@
 "use client";
 
+import { useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 import { Button } from "@/components/ui/button";
+import { apiSend } from "@/lib/api";
 import { useMe } from "@/lib/queries";
 import { setUserId } from "@/lib/session";
 
 export function AppHeader({ teamId }: { teamId?: string }) {
   const router = useRouter();
   const me = useMe();
+  const client = useQueryClient();
 
   return (
     <header className="flex flex-wrap items-center gap-3 border-b px-4 py-3">
@@ -34,12 +37,14 @@ export function AppHeader({ teamId }: { teamId?: string }) {
         <Button
           variant="ghost"
           size="sm"
-          onClick={() => {
+          onClick={async () => {
+            await apiSend("POST", "/auth/logout").catch(() => {}); // signed out locally even if the server is down
             setUserId(null);
+            client.clear(); // drop the previous user's cached data
             router.push("/");
           }}
         >
-          Switch user
+          Sign out
         </Button>
       </div>
     </header>

@@ -21,6 +21,7 @@ DB_PASSWORD = require_env("DB_PASSWORD")
 DB_HOST = require_env("DB_HOST")
 DB_PORT = require_env("DB_PORT")
 DB_NAME = require_env("DB_NAME")
+JWT_SECRET = require_env("JWT_SECRET")  # signs session tokens; any long random string
 
 # quote_plus so passwords containing @ : / % etc. don't break the URL
 DATABASE_URL = (

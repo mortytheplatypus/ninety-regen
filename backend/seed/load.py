@@ -8,9 +8,13 @@ from pathlib import Path
 
 import asyncpg
 
+from app.auth import hash_password
 from app.core.config import DATABASE_URL
 from app.report import summary_json
 from app.repo import load_team
+
+# seed.json has no passwords: every seeded user signs in with this one (documented in the README).
+DEMO_PASSWORD = "ninety"
 
 SEED_FILE = Path(os.getenv("SEED_FILE", Path(__file__).resolve().parents[2] / "db" / "seed.json"))
 
@@ -41,6 +45,8 @@ async def load(conn, s):
               [(co, s["company"]["name"], s["company"]["timezone"])])
     await ins("INSERT INTO users VALUES ($1,$2,$3,$4,$5)",
               [(u["id"], co, u["name"], u["email"], u["role"]) for u in s["users"]])
+    # One hash for all of them (same demo password anyway); only where unset, so a changed password survives a rerun.
+    await conn.execute("UPDATE users SET password_hash = $1 WHERE password_hash IS NULL", hash_password(DEMO_PASSWORD))
     await ins("INSERT INTO teams VALUES ($1,$2,$3)", [(t["id"], co, t["name"]) for t in s["teams"]])
     await ins("INSERT INTO team_memberships VALUES ($1,$2)",
               [(m["team_id"], m["user_id"]) for m in s["memberships"]])

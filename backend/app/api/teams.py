@@ -23,10 +23,10 @@ async def _user_names(conn, company_id: str) -> dict[str, str]:
     return {r["id"]: r["name"] for r in await conn.fetch("SELECT id, name FROM users WHERE company_id = $1", company_id)}
 
 
-@router.get("/users", response_model=list[Member], summary="Seeded users, for the sign-in picker")
-async def users(conn=Depends(get_conn)):
-    # shortcut: unauthenticated list backing the seeded user switcher; remove when real login lands.
-    return [dict(r) for r in await conn.fetch("SELECT id, name, role FROM users ORDER BY id")]
+@router.get("/users", response_model=list[Member], summary="Users in the caller's company (names for summaries)")
+async def users(user=Depends(get_current_user), conn=Depends(get_conn)):
+    return [dict(r) for r in await conn.fetch(
+        "SELECT id, name, role FROM users WHERE company_id = $1 ORDER BY id", user["company_id"])]
 
 
 @router.get("/me", response_model=Me, summary="The current user and the teams they can open")

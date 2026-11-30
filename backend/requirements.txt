@@ -8,3 +8,4 @@ pytest-asyncio
 tzdata
 python-dotenv
 httpx
+pyjwt

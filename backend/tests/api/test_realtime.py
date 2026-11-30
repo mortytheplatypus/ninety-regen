@@ -6,7 +6,7 @@ from tests.api.test_reads import as_user
 
 
 def socket(client, user):
-    return client.websocket_connect(f"/ws/teams/team_lead?user_id={user}")
+    return client.websocket_connect("/ws/teams/team_lead", headers=as_user(user))
 
 
 def test_two_sockets_follow_the_facilitator(live_client):

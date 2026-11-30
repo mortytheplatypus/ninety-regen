@@ -9,10 +9,11 @@ router = APIRouter()
 
 
 @router.websocket("/ws/teams/{team_id}")
-async def team_socket(ws: WebSocket, team_id: str, user_id: str | None = None):
+async def team_socket(ws: WebSocket, team_id: str):
     async with ws.app.state.pool.acquire() as conn:
         try:
-            user = await get_current_user(user_id, conn)
+            # the browser sends the session cookie on the handshake (same site as the page)
+            user = await get_current_user(ws, conn)
             await check_team_access(conn, user, team_id)
         except HTTPException as e:
             await ws.close(code=4000 + e.status_code)  # 4401 / 4403 / 4404, mirroring the REST status

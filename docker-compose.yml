@@ -31,6 +31,7 @@ services:
       # live: starts at APP_NOW and ticks, so meeting timers run. Tests and the report pin it (frozen).
       APP_CLOCK: live
       APP_NOW: "2026-11-11T15:00:00Z"
+      JWT_SECRET: "demo-only-change-me"
     ports:
       - "8000:8000"
     depends_on:

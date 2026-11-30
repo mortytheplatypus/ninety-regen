@@ -7,7 +7,8 @@ import { useUserId } from "@/lib/session";
 import type { Issue, MeetingState, MeetingSummary, Me, Member, Rock, Scorecard, Section, TodoList } from "@/lib/types";
 
 export function useUsers() {
-  return useQuery({ queryKey: ["users"], queryFn: () => apiGet<Member[]>("/users", null) });
+  const userId = useUserId();
+  return useQuery({ queryKey: [userId, "/users"], queryFn: () => apiGet<Member[]>("/users"), enabled: Boolean(userId) });
 }
 
 // Keyed by user, so switching user never shows the previous user's cached data.
@@ -15,7 +16,7 @@ export function useMe() {
   const userId = useUserId();
   return useQuery({
     queryKey: [userId, "/me"],
-    queryFn: () => apiGet<Me>("/me", userId ?? null),
+    queryFn: () => apiGet<Me>("/me"),
     enabled: Boolean(userId),
     retry: false,
   });
@@ -25,7 +26,7 @@ export function useScorecard(teamId: string) {
   const userId = useUserId();
   return useQuery({
     queryKey: [userId, "/scorecard", teamId],
-    queryFn: () => apiGet<Scorecard>(`/teams/${teamId}/scorecard`, userId ?? null),
+    queryFn: () => apiGet<Scorecard>(`/teams/${teamId}/scorecard`),
     enabled: Boolean(userId),
   });
 }
@@ -37,7 +38,7 @@ export function useSaveScore(teamId: string) {
   return useMutation({
     mutationFn: ({ measurableId, week, value }: { measurableId: string; week: string; value: number | null }) => {
       const path = `/teams/${teamId}/measurables/${measurableId}/scores/${week}`;
-      return value === null ? apiSend("DELETE", path, userId ?? null) : apiSend("PUT", path, userId ?? null, { value });
+      return value === null ? apiSend("DELETE", path) : apiSend("PUT", path, { value });
     },
     onSettled: () => client.invalidateQueries({ queryKey: [userId, "/scorecard", teamId] }),
   });
@@ -57,13 +58,13 @@ export function useIssueWrite(teamId: string) {
     mutationFn: (action: IssueAction) => {
       switch (action.kind) {
         case "create":
-          return apiSend("POST", `/teams/${teamId}/issues`, userId, { title: action.title, priority: action.priority });
+          return apiSend("POST", `/teams/${teamId}/issues`, { title: action.title, priority: action.priority });
         case "priority":
-          return apiSend("PATCH", `/issues/${action.issueId}`, userId, { priority: action.priority });
+          return apiSend("PATCH", `/issues/${action.issueId}`, { priority: action.priority });
         case "solve":
-          return apiSend("POST", `/issues/${action.issueId}/solve`, userId, { note: action.note });
+          return apiSend("POST", `/issues/${action.issueId}/solve`, { note: action.note });
         case "fromCell": // Make it an Issue: the server returns the cell's unsolved Issue if it already has one
-          return apiSend("POST", `/teams/${teamId}/measurables/${action.measurableId}/weeks/${action.week}/issue`, userId);
+          return apiSend("POST", `/teams/${teamId}/measurables/${action.measurableId}/weeks/${action.week}/issue`);
       }
     },
     onSettled: () =>
@@ -78,7 +79,7 @@ export function useIssues(teamId: string, state: "open" | "solved") {
   const userId = useUserId();
   return useQuery({
     queryKey: [userId, "/issues", teamId, state],
-    queryFn: () => apiGet<Issue[]>(`/teams/${teamId}/issues?state=${state}`, userId ?? null),
+    queryFn: () => apiGet<Issue[]>(`/teams/${teamId}/issues?state=${state}`),
     enabled: Boolean(userId),
   });
 }
@@ -87,7 +88,7 @@ export function useTodos(teamId: string) {
   const userId = useUserId();
   return useQuery({
     queryKey: [userId, "/todos", teamId],
-    queryFn: () => apiGet<TodoList>(`/teams/${teamId}/todos`, userId ?? null),
+    queryFn: () => apiGet<TodoList>(`/teams/${teamId}/todos`),
     enabled: Boolean(userId),
   });
 }
@@ -96,7 +97,7 @@ export function useRocks(teamId: string) {
   const userId = useUserId();
   return useQuery({
     queryKey: [userId, "/rocks", teamId],
-    queryFn: () => apiGet<Rock[]>(`/teams/${teamId}/rocks`, userId ?? null),
+    queryFn: () => apiGet<Rock[]>(`/teams/${teamId}/rocks`),
     enabled: Boolean(userId),
   });
 }
@@ -105,7 +106,7 @@ export function useMembers(teamId: string) {
   const userId = useUserId();
   return useQuery({
     queryKey: [userId, "/members", teamId],
-    queryFn: () => apiGet<Member[]>(`/teams/${teamId}/members`, userId ?? null),
+    queryFn: () => apiGet<Member[]>(`/teams/${teamId}/members`),
     enabled: Boolean(userId),
   });
 }
@@ -121,9 +122,9 @@ export function useTodoWrite(teamId: string) {
   return useMutation({
     mutationFn: (action: TodoAction) => {
       if (action.kind === "create") {
-        return apiSend("POST", `/issues/${action.issueId}/todos`, userId, { title: action.title, owner_id: action.ownerId });
+        return apiSend("POST", `/issues/${action.issueId}/todos`, { title: action.title, owner_id: action.ownerId });
       }
-      return apiSend(action.done ? "POST" : "DELETE", `/todos/${action.todoId}/done`, userId);
+      return apiSend(action.done ? "POST" : "DELETE", `/todos/${action.todoId}/done`);
     },
     onSettled: () => client.invalidateQueries({ queryKey: [userId, "/todos", teamId] }),
   });
@@ -134,7 +135,7 @@ export function useActiveMeeting(teamId: string) {
   const userId = useUserId();
   return useQuery({
     queryKey: [userId, "/meeting", teamId],
-    queryFn: () => apiGet<MeetingState | null>(`/teams/${teamId}/meetings/active`, userId ?? null),
+    queryFn: () => apiGet<MeetingState | null>(`/teams/${teamId}/meetings/active`),
     enabled: Boolean(userId),
   });
 }
@@ -155,16 +156,16 @@ export function useMeetingWrite(teamId: string) {
     mutationFn: async (action: MeetingAction): Promise<MeetingState | null | undefined> => {
       switch (action.kind) {
         case "start":
-          return apiSend<MeetingState>("POST", `/teams/${teamId}/meetings`, userId);
+          return apiSend<MeetingState>("POST", `/teams/${teamId}/meetings`);
         case "join":
-          return apiSend<MeetingState>("POST", `/meetings/${action.meetingId}/join`, userId);
+          return apiSend<MeetingState>("POST", `/meetings/${action.meetingId}/join`);
         case "advance":
-          return apiSend<MeetingState>("POST", `/meetings/${action.meetingId}/advance`, userId, { section: action.section });
+          return apiSend<MeetingState>("POST", `/meetings/${action.meetingId}/advance`, { section: action.section });
         case "end":
-          await apiSend("POST", `/meetings/${action.meetingId}/end`, userId);
+          await apiSend("POST", `/meetings/${action.meetingId}/end`);
           return null;
         case "rate": // 204; the new ratings arrive over the socket
-          await apiSend("PUT", `/meetings/${action.meetingId}/rating`, userId, { rating: action.rating });
+          await apiSend("PUT", `/meetings/${action.meetingId}/rating`, { rating: action.rating });
           return undefined;
       }
     },
@@ -178,7 +179,7 @@ export function useMeetingSummary(meetingId: string) {
   const userId = useUserId();
   return useQuery({
     queryKey: [userId, "/summary", meetingId],
-    queryFn: () => apiGet<MeetingSummary>(`/meetings/${meetingId}/summary`, userId ?? null),
+    queryFn: () => apiGet<MeetingSummary>(`/meetings/${meetingId}/summary`),
     enabled: Boolean(userId),
   });
 }

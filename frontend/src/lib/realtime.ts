@@ -27,8 +27,8 @@ export function useTeamSocket(teamId: string) {
     let reconnecting = false;
 
     const connect = () => {
-      // shortcut: user id in the query string (browsers can't set WebSocket headers); use the session cookie with real login.
-      ws = new WebSocket(`${API_URL.replace(/^http/, "ws")}/ws/teams/${teamId}?user_id=${encodeURIComponent(userId)}`);
+      // The browser sends the session cookie on the handshake; the server checks it like any request.
+      ws = new WebSocket(`${API_URL.replace(/^http/, "ws")}/ws/teams/${teamId}`);
       ws.onopen = () => {
         // Events may have been missed while disconnected, so refetch everything for this team.
         if (reconnecting) client.invalidateQueries({ predicate: (q) => q.queryKey[0] === userId && q.queryKey[2] === teamId });

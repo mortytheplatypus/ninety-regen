@@ -2,7 +2,8 @@
 
 import { useSyncExternalStore } from "react";
 
-// The signed-in seeded user, kept in localStorage so each browser can be a different user.
+// The signed-in user's id, for UI state and per-user cache keys only. Authentication is the HttpOnly session
+// cookie, which scripts can't read; if it's missing or expired the API answers 401 and the app shows sign-in.
 const KEY = "ninety.userId";
 const listeners = new Set<() => void>();
 

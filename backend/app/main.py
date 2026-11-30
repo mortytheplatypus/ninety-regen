@@ -3,7 +3,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api import issues, meetings, scorecard, teams, todos, ws
+from app.api import auth, issues, meetings, scorecard, teams, todos, ws
 from app.db import create_pool
 
 
@@ -15,7 +15,10 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="Ninety Regen", lifespan=lifespan)
-app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:3000"], allow_methods=["*"], allow_headers=["*"])
+# allow_credentials: the web app (another origin, same site) sends the session cookie with fetch(credentials: "include")
+app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:3000"], allow_credentials=True,
+                   allow_methods=["*"], allow_headers=["*"])
+app.include_router(auth.router)
 app.include_router(teams.router)
 app.include_router(scorecard.router)
 app.include_router(issues.router)
