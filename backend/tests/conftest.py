@@ -1,10 +1,11 @@
 import json
 from datetime import date, datetime
-from pathlib import Path
 
+import asyncpg
 import pytest
 
-SEED_FILE = Path(__file__).resolve().parents[3] / "db" / "seed.json"
+from app.db import PG_DSN
+from seed.load import SEED_FILE
 
 
 def parse_timestamp(text):
@@ -21,6 +22,8 @@ def seed():
     for issue in data["issues"]:
         issue["created_at"] = parse_timestamp(issue["created_at"])
         issue["solved_at"] = parse_timestamp(issue["solved_at"])
+        if issue["source"]:
+            issue["source"]["week_start"] = date.fromisoformat(issue["source"]["week_start"])
 
     for todo in data["todos"]:
         todo["created_at"] = parse_timestamp(todo["created_at"])
@@ -40,3 +43,14 @@ def seed():
         data["score_map"][(score["measurable_id"], week_start)] = score["value"]
 
     return data
+
+
+@pytest.fixture
+async def conn():
+    """Needs the db up, migrated and seeded. Everything the test does is rolled back."""
+    c = await asyncpg.connect(PG_DSN)
+    tx = c.transaction()
+    await tx.start()
+    yield c
+    await tx.rollback()
+    await c.close()

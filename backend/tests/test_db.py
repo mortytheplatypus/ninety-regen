@@ -5,18 +5,7 @@ from datetime import date, datetime, timezone
 import asyncpg
 import pytest
 
-from app.core.config import DATABASE_URL
 from seed.load import SEED_FILE, load
-
-
-@pytest.fixture
-async def conn():
-    c = await asyncpg.connect(DATABASE_URL.replace("+asyncpg", ""))
-    tx = c.transaction()
-    await tx.start()
-    yield c
-    await tx.rollback()
-    await c.close()
 
 
 async def fails(conn, sql, *args):
