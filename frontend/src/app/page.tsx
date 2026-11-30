@@ -1,22 +1,24 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { SignIn } from "@/components/sign-in";
+import { Button } from "@/components/ui/button";
+import { useMe } from "@/lib/queries";
+import { setUserId, useUserId } from "@/lib/session";
 
-const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
-
+/** Signed out (or a stale user id): the picker. Signed in: who you are, until the Team page exists. */
 export default function Home() {
-  const [health, setHealth] = useState("loading...");
-  useEffect(() => {
-    fetch(`${API}/health`)
-      .then((r) => r.json())
-      .then((d) => setHealth(d.status))
-      .catch(() => setHealth("unreachable"));
-  }, []);
+  const userId = useUserId();
+  const me = useMe();
+
+  if (userId === undefined) return null; // hydrating
+  if (!userId || me.isError) return <SignIn />;
+
   return (
-    <main className="p-8">
-      <h1 className="text-2xl font-semibold">Ninety</h1>
-      <p>Backend /health: {health}</p>
-      <a href="/data" className="underline">View data</a>
+    <main className="mx-auto w-full max-w-md space-y-4 p-6">
+      <p>{me.data ? `Signed in as ${me.data.name}` : "Loading…"}</p>
+      <Button variant="outline" onClick={() => setUserId(null)}>
+        Switch user
+      </Button>
     </main>
   );
 }
