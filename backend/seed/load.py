@@ -9,6 +9,8 @@ from pathlib import Path
 import asyncpg
 
 from app.core.config import DATABASE_URL
+from app.report import summary_json
+from app.repo import load_team
 
 SEED_FILE = Path(os.getenv("SEED_FILE", Path(__file__).resolve().parents[2] / "db" / "seed.json"))
 
@@ -68,6 +70,14 @@ async def load(conn, s):
               [(m["id"], u) for m in s["meetings"] for u in m["attendee_ids"]])
     await ins("INSERT INTO meeting_ratings VALUES ($1,$2,$3)",
               [(m["id"], r["user_id"], r["rating"]) for m in s["meetings"] for r in m["ratings"]])
+
+    # Snapshot ended meetings' summaries, as POST /meetings/{id}/end does. Only where none is stored yet,
+    # so rerunning never rewrites a past summary.
+    for team_id in sorted({m["team_id"] for m in s["meetings"]}):
+        data = await load_team(conn, team_id)
+        for meeting in data["meetings"]:
+            await conn.execute("UPDATE meetings SET summary = $2::jsonb WHERE id = $1 AND summary IS NULL",
+                               meeting["id"], json.dumps(summary_json(meeting, data)))
 
 
 async def main():

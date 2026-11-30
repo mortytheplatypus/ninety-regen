@@ -114,3 +114,12 @@ async def test_stored_summary_ignores_later_edits(api):
 
 async def test_unknown_meeting_is_404(api):
     assert (await act(api, "nope", "join", "u3")).status_code == 404
+
+
+async def test_seeded_meetings_have_stored_summaries_matching_the_report(api, conn):
+    report = await build_report(conn, clock.now())
+    for meeting_id in ["mt1", "mt2"]:
+        res = await api.get(f"/api/meetings/{meeting_id}/summary", headers=as_user("u3"))
+        assert res.json() == report["teams"]["team_lead"]["meetings"][meeting_id]
+    missing = await conn.fetchval("SELECT count(*) FROM meetings WHERE ended_at IS NOT NULL AND summary IS NULL")
+    assert missing == 0
