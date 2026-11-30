@@ -1,5 +1,6 @@
-"""Response shapes for the REST API. Dates are company-time calendar dates; datetimes are UTC."""
+"""Request and response shapes for the REST API. Dates are company-time calendar dates; datetimes are UTC."""
 from datetime import date, datetime
+from decimal import Decimal
 from typing import Literal
 
 from pydantic import BaseModel
@@ -123,3 +124,7 @@ class Rock(BaseModel):
     status: RockStatus
     progress_percent: int
     milestones: list[Milestone]
+
+
+class ScoreIn(BaseModel):
+    value: Decimal  # NaN / Infinity are rejected (422)
