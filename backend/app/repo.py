@@ -4,7 +4,7 @@ from collections import defaultdict
 from app.rules.constants import BETWEEN
 
 
-def _goal(row) -> dict:
+def goal_from_row(row) -> dict:
     if row["goal_type"] == BETWEEN:
         return {"type": BETWEEN, "min": row["goal_min"], "max": row["goal_max"]}
     return {"type": row["goal_type"], "value": row["goal_value"]}
@@ -20,7 +20,7 @@ async def load_team(conn, team_id: str) -> dict:
     """Everything the rules need for one team. `meetings` holds ended meetings only."""
     measurables = [
         {"id": r["id"], "team_id": r["team_id"], "name": r["name"], "owner_id": r["owner_id"],
-         "unit": r["unit"], "goal": _goal(r)}
+         "unit": r["unit"], "goal": goal_from_row(r)}
         for r in await conn.fetch("SELECT * FROM measurables WHERE team_id = $1 ORDER BY id", team_id)
     ]
 

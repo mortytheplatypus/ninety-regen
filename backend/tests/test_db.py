@@ -69,3 +69,9 @@ async def test_seed_rerun_changes_nothing(conn):
     await load(conn, json.loads(SEED_FILE.read_text(encoding="utf-8")))
     after = [await conn.fetchval(f"SELECT count(*) FROM {t}") for t in tables]
     assert before == after == [9, 83, 9, 20, 2, 7]
+
+
+async def test_issue_source_must_be_same_team(conn):
+    # m1 belongs to team_lead (002 migration)
+    await fails(conn, "INSERT INTO issues (id,team_id,title,owner_id,created_at,source_measurable_id,source_week_start) "
+                      "VALUES ('x1','team_sales','t','u1',now(),'m1','2026-10-26')")
