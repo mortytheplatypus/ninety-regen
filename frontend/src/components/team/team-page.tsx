@@ -7,7 +7,7 @@ import { useEffect, useState } from "react";
 
 import { AppHeader } from "@/components/app-header";
 import { Button } from "@/components/ui/button";
-import { SECTION_LABEL } from "@/lib/format";
+import { SECTION_LABEL, teamIdFromSlug, teamSlug } from "@/lib/format";
 import { useActiveMeeting, useMe, useMeetingWrite } from "@/lib/queries";
 import { useTeamSocket } from "@/lib/realtime";
 import { useUserId } from "@/lib/session";
@@ -21,7 +21,11 @@ import { TodosSection } from "./todos-section";
 type ShellContext = { team: TeamRef; me: Me; canEdit: boolean };
 
 /** Signed-in, team-scoped page frame shared by the Team and Meeting pages. */
-export function TeamShell({ children }: { children: (ctx: ShellContext) => React.ReactNode }) {
+export function TeamShell({
+  children,
+}: {
+  children: (ctx: ShellContext) => React.ReactNode;
+}) {
   const { teamId } = useParams<{ teamId: string }>();
   const userId = useUserId();
   const me = useMe();
@@ -33,7 +37,7 @@ export function TeamShell({ children }: { children: (ctx: ShellContext) => React
 
   if (!userId || !me.data) return null;
   // UX only: the server refuses this team's data anyway (403).
-  const team = me.data.teams.find((t) => t.id === teamId);
+  const team = me.data.teams.find((t) => t.id === teamIdFromSlug(teamId));
   // UX only: the server refuses observer writes anyway (403).
   const canEdit = me.data.role !== "observer";
 
@@ -44,7 +48,10 @@ export function TeamShell({ children }: { children: (ctx: ShellContext) => React
         {team ? (
           children({ team, me: me.data, canEdit })
         ) : (
-          <p className="text-destructive">You don&apos;t have access to this team. Pick one of your teams above.</p>
+          <p className="text-destructive">
+            You don&apos;t have access to this team. Pick one of your teams
+            above.
+          </p>
         )}
       </main>
     </>
@@ -52,7 +59,11 @@ export function TeamShell({ children }: { children: (ctx: ShellContext) => React
 }
 
 export function TeamPage() {
-  return <TeamShell>{({ team, canEdit }) => <TeamContent team={team} canEdit={canEdit} />}</TeamShell>;
+  return (
+    <TeamShell>
+      {({ team, canEdit }) => <TeamContent team={team} canEdit={canEdit} />}
+    </TeamShell>
+  );
 }
 
 function TeamContent({ team, canEdit }: { team: TeamRef; canEdit: boolean }) {
@@ -60,12 +71,16 @@ function TeamContent({ team, canEdit }: { team: TeamRef; canEdit: boolean }) {
   const [tab, setTab] = useState<(typeof TABS)[number]["id"]>("issues");
   return (
     <>
-      <div className="flex flex-wrap items-center gap-3">
-        <h1 className="text-xl font-semibold">{team.name}</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-semibold">{team.name}</h1>
         <MeetingBanner teamId={team.id} canEdit={canEdit} />
       </div>
       <ScorecardSection teamId={team.id} canEdit={canEdit} />
-      <div role="tablist" aria-label="Team sections" className="flex gap-1 border-b">
+      <div
+        role="tablist"
+        aria-label="Team sections"
+        className="flex gap-1 border-b"
+      >
         {TABS.map((t) => (
           <button
             key={t.id}
@@ -75,7 +90,9 @@ function TeamContent({ team, canEdit }: { team: TeamRef; canEdit: boolean }) {
             aria-controls={`panel-${t.id}`}
             onClick={() => setTab(t.id)}
             className={`-mb-px flex items-center gap-1.5 border-b-2 px-4 py-2 text-sm font-medium ${
-              tab === t.id ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"
+              tab === t.id
+                ? "border-primary text-foreground"
+                : "border-transparent text-muted-foreground hover:text-foreground"
             }`}
           >
             <t.icon className="size-4" /> {t.label}
@@ -84,9 +101,19 @@ function TeamContent({ team, canEdit }: { team: TeamRef; canEdit: boolean }) {
       </div>
       <div className="min-h-[28rem]">
         {TABS.map((t) => (
-          <div key={t.id} role="tabpanel" id={`panel-${t.id}`} aria-labelledby={`tab-${t.id}`} hidden={tab !== t.id}>
-            {t.id === "issues" && <IssuesSection teamId={team.id} canEdit={canEdit} />}
-            {t.id === "todos" && <TodosSection teamId={team.id} canEdit={canEdit} />}
+          <div
+            key={t.id}
+            role="tabpanel"
+            id={`panel-${t.id}`}
+            aria-labelledby={`tab-${t.id}`}
+            hidden={tab !== t.id}
+          >
+            {t.id === "issues" && (
+              <IssuesSection teamId={team.id} canEdit={canEdit} />
+            )}
+            {t.id === "todos" && (
+              <TodosSection teamId={team.id} canEdit={canEdit} />
+            )}
             {t.id === "rocks" && <RocksSection teamId={team.id} />}
           </div>
         ))}
@@ -101,17 +128,29 @@ const TABS = [
   { id: "rocks", label: "Rocks", icon: Mountain },
 ] as const;
 
-function MeetingBanner({ teamId, canEdit }: { teamId: string; canEdit: boolean }) {
+function MeetingBanner({
+  teamId,
+  canEdit,
+}: {
+  teamId: string;
+  canEdit: boolean;
+}) {
   const meeting = useActiveMeeting(teamId);
   const write = useMeetingWrite(teamId);
   const router = useRouter();
-  const meetingPath = `/teams/${teamId}/meeting`;
+  const meetingPath = `/teams/${teamSlug(teamId)}/meeting`;
 
   if (meeting.data) {
     return (
-      <p role="status" className="flex items-center gap-2 rounded-md bg-emerald-50 px-2 py-0.5 text-sm text-emerald-800">
+      <p
+        role="status"
+        className="flex items-center gap-2 rounded-md bg-emerald-50 px-2 py-0.5 text-sm text-emerald-800"
+      >
         Level 10 Meeting in progress · {SECTION_LABEL[meeting.data.section]}
-        <Link href={meetingPath} className="font-medium underline underline-offset-2">
+        <Link
+          href={meetingPath}
+          className="font-medium underline underline-offset-2"
+        >
           Join
         </Link>
       </p>
@@ -120,7 +159,16 @@ function MeetingBanner({ teamId, canEdit }: { teamId: string; canEdit: boolean }
   if (!canEdit || meeting.isPending) return null;
   return (
     <>
-      <Button size="sm" disabled={write.isPending} onClick={() => write.mutate({ kind: "start" }, { onSuccess: () => router.push(meetingPath) })}>
+      <Button
+        size="sm"
+        disabled={write.isPending}
+        onClick={() =>
+          write.mutate(
+            { kind: "start" },
+            { onSuccess: () => router.push(meetingPath) },
+          )
+        }
+      >
         <Play /> Start Level 10 Meeting
       </Button>
       {write.isError && (
