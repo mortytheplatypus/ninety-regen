@@ -48,3 +48,21 @@ export interface Scorecard {
   last_closed_week: string;
   measurables: MeasurableRow[];
 }
+
+export interface IssueSource {
+  measurable_id: string;
+  measurable_name: string;
+  week_start: string;
+}
+
+export interface Issue {
+  id: string;
+  title: string;
+  owner_id: string;
+  owner_name: string;
+  priority: number | null;
+  created_at: string;
+  solved_at: string | null;
+  resolution_note: string | null;
+  source: IssueSource | null;
+}

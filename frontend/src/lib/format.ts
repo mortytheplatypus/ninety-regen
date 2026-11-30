@@ -28,3 +28,9 @@ export function formatGoal(goal: Goal, unit: string): string {
       return `${f(goal.min)} – ${f(goal.max)}`;
   }
 }
+
+/** An ISO timestamp as the company's calendar date, e.g. "Nov 2". */
+export function companyDate(isoTimestamp: string): string {
+  // shortcut: company time zone hard-coded (backend COMPANY_TZ); serve it from the API if it ever varies.
+  return new Date(isoTimestamp).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "America/Chicago" });
+}

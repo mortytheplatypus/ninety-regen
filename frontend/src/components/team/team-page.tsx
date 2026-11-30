@@ -7,6 +7,7 @@ import { AppHeader } from "@/components/app-header";
 import { useMe } from "@/lib/queries";
 import { useUserId } from "@/lib/session";
 
+import { IssuesSection } from "./issues-section";
 import { ScorecardSection } from "./scorecard-section";
 
 export function TeamPage() {
@@ -31,6 +32,7 @@ export function TeamPage() {
           <>
             <h1 className="text-xl font-semibold">{team.name}</h1>
             <ScorecardSection teamId={team.id} />
+            <IssuesSection teamId={team.id} />
           </>
         ) : (
           <p className="text-destructive">You don&apos;t have access to this team. Pick one of your teams above.</p>
