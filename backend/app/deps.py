@@ -1,0 +1,43 @@
+"""Who is calling, and may they touch this team? Every route gets its permission from here (brief 2.4)."""
+from fastapi import Depends, Header, HTTPException
+
+from app.db import get_conn
+from app.rules.constants import ADMIN, OBSERVER
+
+
+async def get_current_user(x_user_id: str | None = Header(default=None), conn=Depends(get_conn)) -> dict:
+    # shortcut: trusts the X-User-Id header, so a caller can claim any user; replace with real login in the auth step.
+    user = None
+    if x_user_id:
+        user = await conn.fetchrow("SELECT id, company_id, name, role FROM users WHERE id = $1", x_user_id)
+    if user is None:
+        raise HTTPException(401, "unknown user")
+    return dict(user)
+
+
+async def check_team_access(conn, user: dict, team_id: str, write: bool = False) -> None:
+    """404 unknown team; 403 if the user can't read it (admins read every team in their company,
+    others only their own teams); 403 on write for observers."""
+    team = await conn.fetchrow(
+        "SELECT t.company_id, EXISTS (SELECT 1 FROM team_memberships m "
+        "  WHERE m.team_id = t.id AND m.user_id = $2) AS is_member "
+        "FROM teams t WHERE t.id = $1", team_id, user["id"])
+    if team is None:
+        raise HTTPException(404, "team not found")
+    same_company = team["company_id"] == user["company_id"]
+    if not (same_company and (user["role"] == ADMIN or team["is_member"])):
+        raise HTTPException(403, "no access to this team")
+    if write and user["role"] == OBSERVER:
+        raise HTTPException(403, "observers cannot change data")
+
+
+async def team_reader(team_id: str, user=Depends(get_current_user), conn=Depends(get_conn)) -> dict:
+    """Route dependency for /teams/{team_id}/... reads. Returns the current user."""
+    await check_team_access(conn, user, team_id)
+    return user
+
+
+async def team_writer(team_id: str, user=Depends(get_current_user), conn=Depends(get_conn)) -> dict:
+    """Route dependency for /teams/{team_id}/... writes. Returns the current user."""
+    await check_team_access(conn, user, team_id, write=True)
+    return user

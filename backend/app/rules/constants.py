@@ -12,6 +12,10 @@ AT_MOST = "at_most"
 BETWEEN = "between"
 EXACTLY = "exactly"
 
+# User roles (company-wide)
+ADMIN = "admin"
+OBSERVER = "observer"
+
 # To-Do completion target, in percent
 TODO_TARGET_PERCENT = 90
 
