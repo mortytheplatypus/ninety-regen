@@ -4,7 +4,8 @@ import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { companyDate, shortDate } from "@/lib/format";
-import { useIssues, useIssueWrite } from "@/lib/queries";
+import { useIssues, useIssueWrite, useMembers, useTodoWrite } from "@/lib/queries";
+import { useUserId } from "@/lib/session";
 import type { Issue } from "@/lib/types";
 
 type State = "open" | "solved";
@@ -105,7 +106,7 @@ function CreateIssueForm({ teamId }: { teamId: string }) {
 
 function IssueRow({ issue, teamId, canEdit }: { issue: Issue; teamId: string; canEdit: boolean }) {
   const write = useIssueWrite(teamId);
-  const [solving, setSolving] = useState(false);
+  const [mode, setMode] = useState<"solve" | "todo" | null>(null);
   const [note, setNote] = useState("");
 
   return (
@@ -131,13 +132,19 @@ function IssueRow({ issue, teamId, canEdit }: { issue: Issue; teamId: string; ca
           </div>
           {issue.resolution_note && <p className="text-muted-foreground">{issue.resolution_note}</p>}
         </div>
-        {canEdit && !solving && (
-          <Button size="sm" variant="outline" onClick={() => setSolving(true)}>
-            Solve
-          </Button>
+        {canEdit && !mode && (
+          <div className="flex shrink-0 gap-1">
+            <Button size="sm" variant="outline" onClick={() => setMode("todo")}>
+              Add To-Do
+            </Button>
+            <Button size="sm" variant="outline" onClick={() => setMode("solve")}>
+              Solve
+            </Button>
+          </div>
         )}
       </div>
-      {solving && (
+      {mode === "todo" && <AddTodoForm issue={issue} teamId={teamId} onDone={() => setMode(null)} />}
+      {mode === "solve" && (
         <form
           className="flex flex-wrap items-center gap-2 pl-[4.25rem]"
           onSubmit={(e) => {
@@ -158,7 +165,7 @@ function IssueRow({ issue, teamId, canEdit }: { issue: Issue; teamId: string; ca
           <Button type="submit" size="sm" disabled={write.isPending || !note.trim()}>
             Mark solved
           </Button>
-          <Button type="button" size="sm" variant="ghost" onClick={() => setSolving(false)}>
+          <Button type="button" size="sm" variant="ghost" onClick={() => setMode(null)}>
             Cancel
           </Button>
         </form>
@@ -169,5 +176,56 @@ function IssueRow({ issue, teamId, canEdit }: { issue: Issue; teamId: string; ca
         </p>
       )}
     </li>
+  );
+}
+
+function AddTodoForm({ issue, teamId, onDone }: { issue: Issue; teamId: string; onDone: () => void }) {
+  const write = useTodoWrite(teamId);
+  const members = useMembers(teamId);
+  const userId = useUserId();
+  // Owners: the team's Admins and Team Members (the server enforces this too).
+  const owners = members.data?.filter((m) => m.role !== "observer") ?? [];
+  const [title, setTitle] = useState("");
+  const [ownerId, setOwnerId] = useState("");
+  // Defaults to the caller when they can own To-Dos, else the first eligible member.
+  const owner = ownerId || (owners.find((m) => m.id === userId) ?? owners[0])?.id || "";
+
+  return (
+    <form
+      className="flex flex-wrap items-center gap-2 pl-[4.25rem]"
+      onSubmit={(e) => {
+        e.preventDefault();
+        write.mutate({ kind: "create", issueId: issue.id, title: title.trim(), ownerId: owner }, { onSuccess: onDone });
+      }}
+    >
+      <input
+        autoFocus
+        required
+        maxLength={200}
+        value={title}
+        onChange={(e) => setTitle(e.target.value)}
+        placeholder="New To-Do (due in 7 days)"
+        aria-label={`New To-Do for ${issue.title}`}
+        className={`min-w-48 flex-1 ${FIELD}`}
+      />
+      <select aria-label="To-Do owner" className={FIELD} value={owner} onChange={(e) => setOwnerId(e.target.value)}>
+        {owners.map((m) => (
+          <option key={m.id} value={m.id}>
+            {m.name}
+          </option>
+        ))}
+      </select>
+      <Button type="submit" size="sm" disabled={write.isPending || !title.trim() || !owner}>
+        Add To-Do
+      </Button>
+      <Button type="button" size="sm" variant="ghost" onClick={onDone}>
+        Cancel
+      </Button>
+      {write.isError && (
+        <p role="alert" className="w-full text-destructive">
+          Couldn&apos;t add the To-Do: {write.error.message}
+        </p>
+      )}
+    </form>
   );
 }

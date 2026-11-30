@@ -37,7 +37,7 @@ export function TeamPage() {
             <h1 className="text-xl font-semibold">{team.name}</h1>
             <ScorecardSection teamId={team.id} canEdit={canEdit} />
             <IssuesSection teamId={team.id} canEdit={canEdit} />
-            <TodosSection teamId={team.id} />
+            <TodosSection teamId={team.id} canEdit={canEdit} />
             <RocksSection teamId={team.id} />
           </>
         ) : (

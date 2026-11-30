@@ -100,3 +100,31 @@ export function useRocks(teamId: string) {
     enabled: Boolean(userId),
   });
 }
+
+export function useMembers(teamId: string) {
+  const userId = useUserId();
+  return useQuery({
+    queryKey: [userId, "/members", teamId],
+    queryFn: () => apiGet<Member[]>(`/teams/${teamId}/members`, userId ?? null),
+    enabled: Boolean(userId),
+  });
+}
+
+export type TodoAction =
+  | { kind: "create"; issueId: string; title: string; ownerId: string }
+  | { kind: "done"; todoId: string; done: boolean };
+
+/** Add a To-Do to an Issue, or mark one done / not done. Refetches To-Dos. */
+export function useTodoWrite(teamId: string) {
+  const userId = useUserId() ?? null;
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (action: TodoAction) => {
+      if (action.kind === "create") {
+        return apiSend("POST", `/issues/${action.issueId}/todos`, userId, { title: action.title, owner_id: action.ownerId });
+      }
+      return apiSend(action.done ? "POST" : "DELETE", `/todos/${action.todoId}/done`, userId);
+    },
+    onSettled: () => client.invalidateQueries({ queryKey: [userId, "/todos", teamId] }),
+  });
+}
