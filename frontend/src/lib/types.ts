@@ -122,6 +122,9 @@ export interface MeetingState {
   started_at: string;
   section: Section;
   section_started_at: string;
+  timer_speed: number;
+  timer_anchor_at: string;
+  timer_anchor_seconds: number;
   server_now: string;
   section_seconds: Record<Section, number>;
   over_time: boolean;

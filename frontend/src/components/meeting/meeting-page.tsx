@@ -55,7 +55,6 @@ function Meeting({
   const { mutate } = write;
   const state = meeting.data;
   const [endOpen, setEndOpen] = useState(false);
-  const [speed, setSpeed] = useState(1); // demo only: scales the on-screen timer, this browser only
   // The last meeting seen on this page: when the state turns null, that meeting has ended and we show its summary.
   const [lastId, setLastId] = useState<string | null>(null);
   if (state && state.id !== lastId) setLastId(state.id);
@@ -204,8 +203,12 @@ function Meeting({
                   key={state.section} // new section = new timer from 0
                   state={state}
                   receivedAt={meeting.dataUpdatedAt}
-                  speed={speed}
-                  onSpeed={setSpeed}
+                  onSpeed={
+                    isFacilitator
+                      ? (speed) =>
+                          mutate({ kind: "speed", meetingId: state.id, speed })
+                      : undefined
+                  }
                 />
               </div>
               {isFacilitator && (
@@ -318,20 +321,19 @@ function Meeting({
 const mmss = (seconds: number) =>
   `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 
-/** Counts up from the server's section start. The server-vs-browser clock skew is measured when the state
- * arrives, so every screen shows the same time and a section never advances on its own. */
 const SPEEDS = [1, 10, 60, 120];
 
+/** The server owns the timer: a reading (timer_anchor_seconds) at an instant (timer_anchor_at), then real time
+ * x timer_speed. The server-vs-browser clock skew is measured once, so every screen shows the same time, a speed
+ * change never jumps, and a section never advances on its own. */
 function SectionTimer({
   state,
   receivedAt,
-  speed,
   onSpeed,
 }: {
   state: MeetingState;
   receivedAt: number;
-  speed: number;
-  onSpeed: (speed: number) => void;
+  onSpeed?: (speed: number) => void; // facilitator only
 }) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -342,15 +344,14 @@ function SectionTimer({
 
   // Measured once: refetches (websocket updates) would otherwise re-measure it with different latency and nudge the timer.
   const [skew] = useState(() => Date.parse(state.server_now) - receivedAt);
-  // The timer is a line: value = base + time since `at` x speed. Changing speed starts a new segment
-  // from the current value, so it never jumps.
-  const [seg, setSeg] = useState({
-    at: Date.parse(state.section_started_at),
-    base: 0,
-    speed,
-  });
-  const valueAt = (t: number) => seg.base + ((t - seg.at) / 1000) * seg.speed;
-  const elapsed = Math.max(0, Math.floor(valueAt(now + skew)));
+  const elapsed = Math.max(
+    0,
+    Math.floor(
+      state.timer_anchor_seconds +
+        ((now + skew - Date.parse(state.timer_anchor_at)) / 1000) *
+          state.timer_speed,
+    ),
+  );
   const box = state.section_seconds[state.section];
   const over = elapsed > box;
   return (
@@ -370,31 +371,36 @@ function SectionTimer({
           style={{ width: `${Math.min(100, (elapsed / box) * 100)}%` }}
         />
       </div>
-      <div
-        role="group"
-        aria-label="Timer speed"
-        className="flex items-center gap-1 pt-1"
-      >
-        <span className="mr-1 text-xs text-muted-foreground">Speed</span>
-        {SPEEDS.map((n) => (
-          <Button
-            key={n}
-            size="xs"
-            variant={speed === n ? "default" : "outline"}
-            aria-pressed={speed === n}
-            onClick={() => {
-              const t = Date.now() + skew;
-              setSeg({ at: t, base: valueAt(t), speed: n });
-              onSpeed(n);
-            }}
-          >
-            {n}×
-          </Button>
-        ))}
-      </div>
+      {onSpeed ? (
+        <div
+          role="group"
+          aria-label="Timer speed"
+          className="flex items-center gap-1 pt-1"
+        >
+          <span className="mr-1 text-xs text-muted-foreground">Speed</span>
+          {SPEEDS.map((n) => (
+            <Button
+              key={n}
+              size="xs"
+              variant={state.timer_speed === n ? "default" : "outline"}
+              aria-pressed={state.timer_speed === n}
+              onClick={() => onSpeed(n)}
+            >
+              {n}×
+            </Button>
+          ))}
+        </div>
+      ) : (
+        state.timer_speed !== 1 && (
+          <p className="pt-1 text-xs text-muted-foreground">
+            Speed {state.timer_speed}×
+          </p>
+        )
+      )}
     </div>
   );
 }
+
 function Conclude({
   state,
   canRate,

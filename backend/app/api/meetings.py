@@ -5,7 +5,7 @@ from uuid import uuid4
 import asyncpg
 from fastapi import APIRouter, Depends, HTTPException, Response
 
-from app.api.schemas import AdvanceIn, MeetingState, MeetingSummary, RatingIn
+from app.api.schemas import AdvanceIn, MeetingState, MeetingSummary, RatingIn, SpeedIn
 from app.core.clock import clock
 from app.db import get_conn
 from app.deps import check_team_access, get_current_user, meeting_reader, team_reader, team_writer
@@ -15,6 +15,16 @@ from app.repo import load_team
 from app.rules.constants import CONCLUDE, SCORECARD, SECTION_MINUTES
 
 router = APIRouter(prefix="/api", tags=["meetings"])
+
+
+def timer_anchor_at(m: dict):
+    """When the timer's current line segment began: NULL means the section start."""
+    return m["timer_anchor_at"] or m["section_started_at"]
+
+
+def timer_seconds(m: dict, now) -> float:
+    """The section timer's reading: where the last segment began, plus real time since x its speed."""
+    return m["timer_anchor_seconds"] + (now - timer_anchor_at(m)).total_seconds() * m["timer_speed"]
 
 
 async def meeting_state(conn, meeting_id: str) -> dict:
@@ -31,7 +41,8 @@ async def meeting_state(conn, meeting_id: str) -> dict:
     section_seconds = {section: minutes * 60 for section, minutes in SECTION_MINUTES.items()}
     return {
         **dict(m), "section": m["current_section"], "server_now": now, "section_seconds": section_seconds,
-        "over_time": (now - m["section_started_at"]).total_seconds() > section_seconds[m["current_section"]],
+        "timer_anchor_at": timer_anchor_at(m),
+        "over_time": timer_seconds(m, now) > section_seconds[m["current_section"]],
         "attendees": [dict(r) for r in attendees], "ratings": [dict(r) for r in ratings],
         "new_todos": [dict(r) for r in new_todos],
     }
@@ -96,8 +107,22 @@ async def advance(body: AdvanceIn, meeting=Depends(meeting_reader), user=Depends
     _require_facilitator(meeting, user)
     _require_active(meeting)
     if body.section != meeting["current_section"]:  # re-selecting the current section keeps its timer
-        await conn.execute("UPDATE meetings SET current_section = $2, section_started_at = $3 WHERE id = $1",
+        # a new section restarts the timer from 0 (the chosen speed carries over)
+        await conn.execute("UPDATE meetings SET current_section = $2, section_started_at = $3, "
+                           "timer_anchor_at = NULL, timer_anchor_seconds = 0 WHERE id = $1",
                            meeting["id"], body.section, clock.now())
+    return await publish_meeting(conn, meeting["team_id"])
+
+
+@router.post("/meetings/{meeting_id}/speed", response_model=MeetingState,
+             summary="Facilitator sets the timer speed (demo); the timer keeps its reading and changes rate")
+async def set_speed(body: SpeedIn, meeting=Depends(meeting_reader), user=Depends(get_current_user),
+                    conn=Depends(get_conn)):
+    _require_facilitator(meeting, user)
+    _require_active(meeting)
+    now = clock.now()
+    await conn.execute("UPDATE meetings SET timer_speed = $2, timer_anchor_at = $3, timer_anchor_seconds = $4 "
+                       "WHERE id = $1", meeting["id"], body.speed, now, timer_seconds(meeting, now))
     return await publish_meeting(conn, meeting["team_id"])
 
 

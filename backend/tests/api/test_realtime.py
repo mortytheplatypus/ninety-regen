@@ -23,6 +23,10 @@ def test_two_sockets_follow_the_facilitator(live_client):
         for ws in (facilitator, observer):
             assert ws.receive_json()["state"]["section"] == "ids"
 
+        live_client.post(f"/api/meetings/{meeting_id}/speed", json={"speed": 60}, headers=as_user("u3"))
+        for ws in (facilitator, observer):
+            assert ws.receive_json()["state"]["timer_speed"] == 60
+
         live_client.post("/api/issues/i1/solve", json={"note": "done"}, headers=as_user("u3"))
         for ws in (facilitator, observer):
             assert ws.receive_json() == {"type": "changed", "resources": ["issues", "scorecard"]}

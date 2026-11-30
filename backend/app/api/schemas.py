@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field, StringConstraints
 
 from app.rules.constants import (
     ADMIN, AT_LEAST, AT_MOST, BETWEEN, COMPLETE, CONCLUDE, EXACTLY, IDS, OBSERVER, OFF_TRACK, ON_TRACK, PENDING,
-    SCORECARD, TEAM_MEMBER,
+    SCORECARD, TEAM_MEMBER, TIMER_SPEEDS,
 )
 
 MeasurableStatus = Literal[ON_TRACK, OFF_TRACK, PENDING]
@@ -171,13 +171,16 @@ class NewTodo(BaseModel):
 
 class MeetingState(BaseModel):
     """Everything an attendee's screen needs. The client derives the timer from
-    section_started_at + (its clock - server_now offset), so all screens agree."""
+    timer_anchor_seconds + (its clock - server_now offset - timer_anchor_at) x timer_speed, so all screens agree."""
     id: str
     team_id: str
     facilitator_id: str
     started_at: datetime
     section: Section
     section_started_at: datetime
+    timer_speed: int  # the timer runs at this multiple of real time (demo speed-up; 1 = real time)
+    timer_anchor_at: datetime  # the timer reads timer_anchor_seconds at this instant, then runs at timer_speed
+    timer_anchor_seconds: float
     server_now: datetime
     section_seconds: dict[Section, int]  # each section's time box
     over_time: bool  # the current section has run past its time box (it never auto-advances)
@@ -197,6 +200,10 @@ class MeetingSummary(BaseModel):
 
 class AdvanceIn(BaseModel):
     section: Section
+
+
+class SpeedIn(BaseModel):
+    speed: Literal[*TIMER_SPEEDS]
 
 
 class RatingIn(BaseModel):

@@ -123,3 +123,24 @@ async def test_seeded_meetings_have_stored_summaries_matching_the_report(api, co
         assert res.json() == report["teams"]["team_lead"]["meetings"][meeting_id]
     missing = await conn.fetchval("SELECT count(*) FROM meetings WHERE ended_at IS NOT NULL AND summary IS NULL")
     assert missing == 0
+
+
+async def test_timer_speed_keeps_the_reading_and_resets_on_a_new_section(api, monkeypatch):
+    meeting_id = (await start(api)).json()["id"]
+    await act(api, meeting_id, "join", "u4")
+    assert (await act(api, meeting_id, "speed", "u4", speed=60)).status_code == 403  # facilitator only
+    assert (await act(api, meeting_id, "speed", "u3", speed=7)).status_code == 422  # not an allowed speed
+
+    monkeypatch.setattr(clock, "base", clock.base + timedelta(seconds=30))
+    state = (await act(api, meeting_id, "speed", "u3", speed=60)).json()
+    assert (state["timer_speed"], state["timer_anchor_seconds"]) == (60, 30)  # 30 real seconds so far, no jump
+
+    monkeypatch.setattr(clock, "base", clock.base + timedelta(minutes=5))  # 5 real minutes at 60x = 5 hours
+    state = (await api.get("/api/teams/team_lead/meetings/active", headers=as_user("u4"))).json()
+    assert state["over_time"] is True  # the Scorecard's 5-minute box is long gone
+
+    state = (await act(api, meeting_id, "speed", "u3", speed=1)).json()
+    assert state["timer_anchor_seconds"] == 30 + 5 * 60 * 60  # back to 1x continues from the same reading
+
+    state = (await act(api, meeting_id, "advance", "u3", section="ids")).json()
+    assert (state["timer_speed"], state["timer_anchor_seconds"], state["over_time"]) == (1, 0, False)

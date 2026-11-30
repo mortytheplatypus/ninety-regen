@@ -4,11 +4,25 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { apiGet, apiSend } from "@/lib/api";
 import { useUserId } from "@/lib/session";
-import type { Issue, MeetingState, MeetingSummary, Me, Member, Rock, Scorecard, Section, TodoList } from "@/lib/types";
+import type {
+  Issue,
+  MeetingState,
+  MeetingSummary,
+  Me,
+  Member,
+  Rock,
+  Scorecard,
+  Section,
+  TodoList,
+} from "@/lib/types";
 
 export function useUsers() {
   const userId = useUserId();
-  return useQuery({ queryKey: [userId, "/users"], queryFn: () => apiGet<Member[]>("/users"), enabled: Boolean(userId) });
+  return useQuery({
+    queryKey: [userId, "/users"],
+    queryFn: () => apiGet<Member[]>("/users"),
+    enabled: Boolean(userId),
+  });
 }
 
 // Keyed by user, so switching user never shows the previous user's cached data.
@@ -36,11 +50,22 @@ export function useSaveScore(teamId: string) {
   const userId = useUserId();
   const client = useQueryClient();
   return useMutation({
-    mutationFn: ({ measurableId, week, value }: { measurableId: string; week: string; value: number | null }) => {
+    mutationFn: ({
+      measurableId,
+      week,
+      value,
+    }: {
+      measurableId: string;
+      week: string;
+      value: number | null;
+    }) => {
       const path = `/teams/${teamId}/measurables/${measurableId}/scores/${week}`;
-      return value === null ? apiSend("DELETE", path) : apiSend("PUT", path, { value });
+      return value === null
+        ? apiSend("DELETE", path)
+        : apiSend("PUT", path, { value });
     },
-    onSettled: () => client.invalidateQueries({ queryKey: [userId, "/scorecard", teamId] }),
+    onSettled: () =>
+      client.invalidateQueries({ queryKey: [userId, "/scorecard", teamId] }),
   });
 }
 
@@ -58,13 +83,23 @@ export function useIssueWrite(teamId: string) {
     mutationFn: (action: IssueAction) => {
       switch (action.kind) {
         case "create":
-          return apiSend("POST", `/teams/${teamId}/issues`, { title: action.title, priority: action.priority });
+          return apiSend("POST", `/teams/${teamId}/issues`, {
+            title: action.title,
+            priority: action.priority,
+          });
         case "priority":
-          return apiSend("PATCH", `/issues/${action.issueId}`, { priority: action.priority });
+          return apiSend("PATCH", `/issues/${action.issueId}`, {
+            priority: action.priority,
+          });
         case "solve":
-          return apiSend("POST", `/issues/${action.issueId}/solve`, { note: action.note });
+          return apiSend("POST", `/issues/${action.issueId}/solve`, {
+            note: action.note,
+          });
         case "fromCell": // Make it an Issue: the server returns the cell's unsolved Issue if it already has one
-          return apiSend("POST", `/teams/${teamId}/measurables/${action.measurableId}/weeks/${action.week}/issue`);
+          return apiSend(
+            "POST",
+            `/teams/${teamId}/measurables/${action.measurableId}/weeks/${action.week}/issue`,
+          );
       }
     },
     onSettled: () =>
@@ -122,11 +157,18 @@ export function useTodoWrite(teamId: string) {
   return useMutation({
     mutationFn: (action: TodoAction) => {
       if (action.kind === "create") {
-        return apiSend("POST", `/issues/${action.issueId}/todos`, { title: action.title, owner_id: action.ownerId });
+        return apiSend("POST", `/issues/${action.issueId}/todos`, {
+          title: action.title,
+          owner_id: action.ownerId,
+        });
       }
-      return apiSend(action.done ? "POST" : "DELETE", `/todos/${action.todoId}/done`);
+      return apiSend(
+        action.done ? "POST" : "DELETE",
+        `/todos/${action.todoId}/done`,
+      );
     },
-    onSettled: () => client.invalidateQueries({ queryKey: [userId, "/todos", teamId] }),
+    onSettled: () =>
+      client.invalidateQueries({ queryKey: [userId, "/todos", teamId] }),
   });
 }
 
@@ -135,7 +177,8 @@ export function useActiveMeeting(teamId: string) {
   const userId = useUserId();
   return useQuery({
     queryKey: [userId, "/meeting", teamId],
-    queryFn: () => apiGet<MeetingState | null>(`/teams/${teamId}/meetings/active`),
+    queryFn: () =>
+      apiGet<MeetingState | null>(`/teams/${teamId}/meetings/active`),
     enabled: Boolean(userId),
   });
 }
@@ -144,6 +187,7 @@ export type MeetingAction =
   | { kind: "start" }
   | { kind: "join"; meetingId: string }
   | { kind: "advance"; meetingId: string; section: Section }
+  | { kind: "speed"; meetingId: string; speed: number }
   | { kind: "end"; meetingId: string }
   | { kind: "rate"; meetingId: string; rating: number };
 
@@ -153,24 +197,42 @@ export function useMeetingWrite(teamId: string) {
   const userId = useUserId() ?? null;
   const client = useQueryClient();
   return useMutation({
-    mutationFn: async (action: MeetingAction): Promise<MeetingState | null | undefined> => {
+    mutationFn: async (
+      action: MeetingAction,
+    ): Promise<MeetingState | null | undefined> => {
       switch (action.kind) {
         case "start":
           return apiSend<MeetingState>("POST", `/teams/${teamId}/meetings`);
         case "join":
-          return apiSend<MeetingState>("POST", `/meetings/${action.meetingId}/join`);
+          return apiSend<MeetingState>(
+            "POST",
+            `/meetings/${action.meetingId}/join`,
+          );
         case "advance":
-          return apiSend<MeetingState>("POST", `/meetings/${action.meetingId}/advance`, { section: action.section });
+          return apiSend<MeetingState>(
+            "POST",
+            `/meetings/${action.meetingId}/advance`,
+            { section: action.section },
+          );
+        case "speed":
+          return apiSend<MeetingState>(
+            "POST",
+            `/meetings/${action.meetingId}/speed`,
+            { speed: action.speed },
+          );
         case "end":
           await apiSend("POST", `/meetings/${action.meetingId}/end`);
           return null;
         case "rate": // 204; the new ratings arrive over the socket
-          await apiSend("PUT", `/meetings/${action.meetingId}/rating`, { rating: action.rating });
+          await apiSend("PUT", `/meetings/${action.meetingId}/rating`, {
+            rating: action.rating,
+          });
           return undefined;
       }
     },
     onSuccess: (state) => {
-      if (state !== undefined) client.setQueryData([userId, "/meeting", teamId], state);
+      if (state !== undefined)
+        client.setQueryData([userId, "/meeting", teamId], state);
     },
   });
 }

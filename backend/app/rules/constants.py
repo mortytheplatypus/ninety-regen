@@ -29,3 +29,4 @@ SCORECARD = "scorecard"
 IDS = "ids"
 CONCLUDE = "conclude"
 SECTION_MINUTES = {SCORECARD: 5, IDS: 60, CONCLUDE: 10}
+TIMER_SPEEDS = (1, 10, 60, 120)  # demo speed-ups of a meeting's timer; keep in step with migration 004's CHECK
