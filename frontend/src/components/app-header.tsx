@@ -1,5 +1,6 @@
 "use client";
 
+import { LogOut } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -44,7 +45,7 @@ export function AppHeader({ teamId }: { teamId?: string }) {
             router.push("/");
           }}
         >
-          Sign out
+          <LogOut /> Sign out
         </Button>
       </div>
     </header>

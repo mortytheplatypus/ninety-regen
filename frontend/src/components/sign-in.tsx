@@ -1,5 +1,6 @@
 "use client";
 
+import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -11,6 +12,7 @@ const FIELD = "w-full rounded-md border bg-background px-3 py-2 text-sm";
 
 /** Email + password. The server answers with an HttpOnly session cookie; we keep only the user id (for UI state). */
 export function SignIn() {
+  const client = useQueryClient();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -28,6 +30,7 @@ export function SignIn() {
           try {
             const { user } = await apiSend<{ user: Member }>("POST", "/auth/login", { email, password });
             setUserId(user.id);
+            await client.invalidateQueries({ queryKey: [user.id, "/me"] });
           } catch (err) {
             setError(err instanceof Error ? err.message : "Couldn't sign in");
           } finally {

@@ -44,6 +44,12 @@
   body {
     @apply bg-background text-foreground;
   }
+  a[href], button:not(:disabled), [role="button"], [role="tab"], select, summary, input[type="checkbox"], input[type="radio"], label[for] {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: not-allowed;
+  }
   html {
     @apply font-sans;
   }

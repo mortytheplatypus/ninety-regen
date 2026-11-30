@@ -1,8 +1,9 @@
 "use client";
 
+import { CircleAlert, ListChecks, Mountain, Play } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 
 import { AppHeader } from "@/components/app-header";
 import { Button } from "@/components/ui/button";
@@ -56,6 +57,7 @@ export function TeamPage() {
 
 function TeamContent({ team, canEdit }: { team: TeamRef; canEdit: boolean }) {
   useTeamSocket(team.id); // live: other people's changes refetch the sections below
+  const [tab, setTab] = useState<(typeof TABS)[number]["id"]>("issues");
   return (
     <>
       <div className="flex flex-wrap items-center gap-3">
@@ -63,12 +65,37 @@ function TeamContent({ team, canEdit }: { team: TeamRef; canEdit: boolean }) {
         <MeetingBanner teamId={team.id} canEdit={canEdit} />
       </div>
       <ScorecardSection teamId={team.id} canEdit={canEdit} />
-      <IssuesSection teamId={team.id} canEdit={canEdit} />
-      <TodosSection teamId={team.id} canEdit={canEdit} />
-      <RocksSection teamId={team.id} />
+      <div role="tablist" aria-label="Team sections" className="flex gap-1 border-b">
+        {TABS.map((t) => (
+          <button
+            key={t.id}
+            role="tab"
+            id={`tab-${t.id}`}
+            aria-selected={tab === t.id}
+            aria-controls="tab-panel"
+            onClick={() => setTab(t.id)}
+            className={`-mb-px flex items-center gap-1.5 border-b-2 px-4 py-2 text-sm font-medium ${
+              tab === t.id ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            <t.icon className="size-4" /> {t.label}
+          </button>
+        ))}
+      </div>
+      <div role="tabpanel" id="tab-panel" aria-labelledby={`tab-${tab}`}>
+        {tab === "issues" && <IssuesSection teamId={team.id} canEdit={canEdit} />}
+        {tab === "todos" && <TodosSection teamId={team.id} canEdit={canEdit} />}
+        {tab === "rocks" && <RocksSection teamId={team.id} />}
+      </div>
     </>
   );
 }
+
+const TABS = [
+  { id: "issues", label: "Issues", icon: CircleAlert },
+  { id: "todos", label: "To-Dos", icon: ListChecks },
+  { id: "rocks", label: "Rocks", icon: Mountain },
+] as const;
 
 function MeetingBanner({ teamId, canEdit }: { teamId: string; canEdit: boolean }) {
   const meeting = useActiveMeeting(teamId);
@@ -90,7 +117,7 @@ function MeetingBanner({ teamId, canEdit }: { teamId: string; canEdit: boolean }
   return (
     <>
       <Button size="sm" disabled={write.isPending} onClick={() => write.mutate({ kind: "start" }, { onSuccess: () => router.push(meetingPath) })}>
-        Start Level 10 Meeting
+        <Play /> Start Level 10 Meeting
       </Button>
       {write.isError && (
         <p role="alert" className="text-sm text-destructive">

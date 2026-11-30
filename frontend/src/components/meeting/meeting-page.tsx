@@ -1,5 +1,6 @@
 "use client";
 
+import { ArrowRight, Play, Square } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
@@ -63,7 +64,7 @@ function Meeting({ team, me, canEdit }: { team: TeamRef; me: Me; canEdit: boolea
         )}
         {canEdit && (
           <Button size="sm" disabled={write.isPending} onClick={() => mutate({ kind: "start" })}>
-            Start Level 10 Meeting
+            <Play /> Start Level 10 Meeting
           </Button>
         )}
         {error}
@@ -100,7 +101,7 @@ function Meeting({ team, me, canEdit }: { team: TeamRef; me: Me; canEdit: boolea
                           disabled={write.isPending}
                           onClick={() => mutate({ kind: "advance", meetingId: state.id, section })}
                         >
-                          Go
+                          <ArrowRight /> Go
                         </Button>
                       )}
                     </div>
@@ -119,7 +120,7 @@ function Meeting({ team, me, canEdit }: { team: TeamRef; me: Me; canEdit: boolea
                   if (window.confirm("End the meeting for everyone?")) mutate({ kind: "end", meetingId: state.id });
                 }}
               >
-                End meeting
+                <Square /> End meeting
               </Button>
             )}
           </section>

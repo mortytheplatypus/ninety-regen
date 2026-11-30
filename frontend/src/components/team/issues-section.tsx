@@ -1,5 +1,6 @@
 "use client";
 
+import { Check, CheckCircle2, ListPlus, Plus, X } from "lucide-react";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -93,7 +94,7 @@ function CreateIssueForm({ teamId }: { teamId: string }) {
       />
       <PrioritySelect value={priority} onChange={setPriority} label="New Issue priority" />
       <Button type="submit" size="sm" disabled={write.isPending || !title.trim()}>
-        Add Issue
+        <Plus /> Add Issue
       </Button>
       {write.isError && (
         <p role="alert" className="w-full text-sm text-destructive">
@@ -135,10 +136,10 @@ function IssueRow({ issue, teamId, canEdit }: { issue: Issue; teamId: string; ca
         {canEdit && !mode && (
           <div className="flex shrink-0 gap-1">
             <Button size="sm" variant="outline" onClick={() => setMode("todo")}>
-              Add To-Do
+              <ListPlus /> Add To-Do
             </Button>
             <Button size="sm" variant="outline" onClick={() => setMode("solve")}>
-              Solve
+              <CheckCircle2 /> Solve
             </Button>
           </div>
         )}
@@ -163,10 +164,10 @@ function IssueRow({ issue, teamId, canEdit }: { issue: Issue; teamId: string; ca
             className={`min-w-48 flex-1 ${FIELD}`}
           />
           <Button type="submit" size="sm" disabled={write.isPending || !note.trim()}>
-            Mark solved
+            <Check /> Mark solved
           </Button>
           <Button type="button" size="sm" variant="ghost" onClick={() => setMode(null)}>
-            Cancel
+            <X /> Cancel
           </Button>
         </form>
       )}
@@ -216,10 +217,10 @@ function AddTodoForm({ issue, teamId, onDone }: { issue: Issue; teamId: string; 
         ))}
       </select>
       <Button type="submit" size="sm" disabled={write.isPending || !title.trim() || !owner}>
-        Add To-Do
+        <Plus /> Add To-Do
       </Button>
       <Button type="button" size="sm" variant="ghost" onClick={onDone}>
-        Cancel
+        <X /> Cancel
       </Button>
       {write.isError && (
         <p role="alert" className="w-full text-destructive">
