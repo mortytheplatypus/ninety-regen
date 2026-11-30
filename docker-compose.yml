@@ -1,0 +1,48 @@
+# docker compose up: Postgres, then the API (migrated + seeded on every start; reseeding is harmless), then the web app.
+# Web app: http://localhost:3000   API docs: http://localhost:8000/docs
+# Tests:   docker compose run --rm backend pytest
+name: ninety
+
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: ninety
+      POSTGRES_PASSWORD: ninety
+      POSTGRES_DB: ninety
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ninety -d ninety"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    environment:
+      DB_USER: ninety
+      DB_PASSWORD: ninety
+      DB_HOST: db
+      DB_PORT: "5432"
+      DB_NAME: ninety
+      # live: starts at APP_NOW and ticks, so meeting timers run. Tests and the report pin it (frozen).
+      APP_CLOCK: live
+      APP_NOW: "2026-11-11T15:00:00Z"
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  frontend:
+    build: ./frontend
+    ports:
+      - "3000:3000"
+    depends_on:
+      - backend
+
+volumes:
+  pgdata:

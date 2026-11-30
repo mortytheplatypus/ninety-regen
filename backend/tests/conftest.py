@@ -9,6 +9,10 @@ from pathlib import Path
 import asyncpg
 import pytest
 
+# Tests always run at the seed's fixed "now", whatever the environment says (compose runs the app live).
+# Set before any app import: app.core.config reads these once.
+os.environ.update(APP_CLOCK="frozen", APP_NOW="2026-11-11T15:00:00Z")
+
 from app.core.config import DB_NAME
 from app.db import PG_DSN
 from seed.load import SEED_FILE, load
