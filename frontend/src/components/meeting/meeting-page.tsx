@@ -1,6 +1,7 @@
 "use client";
 
-import { ArrowRight, Play, Square } from "lucide-react";
+import { ArrowLeft, Play, Square, Users } from "lucide-react";
+import { AlertDialog } from "@base-ui/react/alert-dialog";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
@@ -62,13 +63,13 @@ function Meeting({
   }, [state, me.id, mutate]);
 
   const title = (
-    <div className="flex flex-wrap items-baseline gap-3">
-      <h1 className="text-xl font-semibold">{team.name} · Level 10 Meeting</h1>
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <h1 className="text-2xl font-semibold">{team.name} · Level 10 Meeting</h1>
       <Link
         href={`/teams/${teamSlug(team.id)}`}
-        className="text-sm underline underline-offset-2"
+        className="flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
       >
-        Back to team page
+        <ArrowLeft className="size-4" aria-hidden /> Back to team page
       </Link>
     </div>
   );
@@ -109,114 +110,88 @@ function Meeting({
     <>
       {title}
       {error}
-      <div className="grid gap-6 md:grid-cols-[16rem_1fr]">
-        <aside className="space-y-6">
-          <section
-            aria-label="Agenda"
-            className="space-y-2 rounded-lg border p-4"
-          >
-            <h2 className="font-semibold">Agenda</h2>
-            <ol className="space-y-2">
-              {AGENDA.map((section) => {
-                const current = section === state.section;
-                return (
-                  <li
-                    key={section}
-                    aria-current={current ? "step" : undefined}
-                    className={`rounded-md px-2 py-1.5 text-sm ${current ? "bg-muted font-medium" : ""}`}
+      {/* One bar for the whole meeting: agenda steps, timer, who is here, and the exit. Content gets the full width. */}
+      <section
+        aria-label="Meeting"
+        className="flex flex-wrap items-center gap-x-6 gap-y-3 rounded-lg border p-3"
+      >
+        <ol aria-label="Agenda" className="flex flex-wrap items-center gap-1">
+          {AGENDA.map((section, i) => {
+            const current = section === state.section;
+            const label = `${SECTION_LABEL[section]} · ${state.section_seconds[section] / 60} min`;
+            const cls = `flex items-center gap-2 rounded-md px-3 py-1.5 text-sm ${current ? "bg-primary font-medium text-primary-foreground" : "text-muted-foreground"}`;
+            return (
+              <li key={section} aria-current={current ? "step" : undefined}>
+                {isFacilitator && !current ? (
+                  <button
+                    type="button"
+                    aria-label={`Go to ${SECTION_LABEL[section]}`}
+                    disabled={write.isPending}
+                    className={`${cls} hover:bg-muted hover:text-foreground disabled:opacity-50`}
+                    onClick={() =>
+                      mutate({ kind: "advance", meetingId: state.id, section })
+                    }
                   >
-                    <div className="flex items-center justify-between gap-2">
-                      <span>
-                        {SECTION_LABEL[section]} ·{" "}
-                        {state.section_seconds[section] / 60} min
-                      </span>
-                      {isFacilitator && !current && (
-                        <Button
-                          size="xs"
-                          variant="outline"
-                          disabled={write.isPending}
-                          onClick={() =>
-                            mutate({
-                              kind: "advance",
-                              meetingId: state.id,
-                              section,
-                            })
-                          }
-                        >
-                          <ArrowRight /> Go
-                        </Button>
-                      )}
-                    </div>
+                    <span className="tabular-nums">{i + 1}</span> {label}
+                  </button>
+                ) : (
+                  <span className={cls}>
+                    <span className="tabular-nums">{i + 1}</span> {label}
                     {current && (
                       <SectionTimer
                         state={state}
                         receivedAt={meeting.dataUpdatedAt}
                       />
                     )}
-                  </li>
-                );
-              })}
-            </ol>
-            {isFacilitator && (
-              <Button
-                size="sm"
-                variant="destructive"
-                className="w-full"
-                disabled={write.isPending}
-                onClick={() => {
-                  if (window.confirm("End the meeting for everyone?"))
-                    mutate({ kind: "end", meetingId: state.id });
-                }}
-              >
-                <Square /> End meeting
-              </Button>
-            )}
-          </section>
+                  </span>
+                )}
+              </li>
+            );
+          })}
+        </ol>
 
-          <section
+        <div className="ml-auto flex flex-wrap items-center gap-3">
+          <p
             aria-label="Attendees"
-            className="space-y-2 rounded-lg border p-4"
+            className="flex items-center gap-1.5 text-sm text-muted-foreground"
           >
-            <h2 className="font-semibold">
-              Attendees ({state.attendees.length})
-            </h2>
-            <ul className="space-y-1 text-sm">
-              {state.attendees.map((a) => (
-                <li key={a.id}>
-                  {a.name}
-                  {a.id === state.facilitator_id && (
-                    <span className="text-muted-foreground">
-                      {" "}
-                      · facilitator
-                    </span>
-                  )}
-                  {a.role === "observer" && (
-                    <span className="text-muted-foreground"> · observer</span>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </section>
-        </aside>
-
-        <div className="min-w-0 space-y-6">
-          {state.section === "scorecard" && (
-            <ScorecardSection teamId={team.id} canEdit={canEdit} />
-          )}
-          {state.section === "ids" && (
-            <IssuesSection teamId={team.id} canEdit={canEdit} />
-          )}
-          {state.section === "conclude" && (
-            <Conclude
-              state={state}
-              canRate={canEdit && state.attendees.some((a) => a.id === me.id)}
-              myRating={state.ratings.find((r) => r.user_id === me.id)?.rating}
-              onRate={(rating) =>
-                mutate({ kind: "rate", meetingId: state.id, rating })
-              }
+            <Users className="size-4" aria-hidden />
+            {state.attendees.length} here:{" "}
+            {state.attendees
+              .map(
+                (a) =>
+                  a.name +
+                  (a.id === state.facilitator_id ? " (facilitator)" : "") +
+                  (a.role === "observer" ? " (observer)" : ""),
+              )
+              .join(", ")}
+          </p>
+          {isFacilitator && (
+            <EndMeeting
+              pending={write.isPending}
+              onEnd={() => mutate({ kind: "end", meetingId: state.id })}
             />
           )}
         </div>
+      </section>
+
+      <div className="min-w-0 space-y-6">
+        {state.section === "scorecard" && (
+          <ScorecardSection teamId={team.id} canEdit={canEdit} />
+        )}
+        {state.section === "ids" && (
+          <IssuesSection teamId={team.id} canEdit={canEdit} />
+        )}
+        {state.section === "conclude" && (
+          <Conclude
+            state={state}
+            canRate={canEdit && state.attendees.some((a) => a.id === me.id)}
+            myRating={state.ratings.find((r) => r.user_id === me.id)?.rating}
+            onRate={(rating) =>
+              mutate({ kind: "rate", meetingId: state.id, rating })
+            }
+          />
+        )}
       </div>
     </>
   );
@@ -249,7 +224,7 @@ function SectionTimer({
   const over = elapsed > box;
   return (
     <p
-      className={`mt-1 tabular-nums ${over ? "font-medium text-red-700" : "text-muted-foreground"}`}
+      className={`tabular-nums ${over ? "font-medium text-red-200" : "text-primary-foreground/80"}`}
     >
       {mmss(elapsed)} / {mmss(box)}
       {over && ` · over time by ${mmss(elapsed - box)}`}
@@ -406,5 +381,50 @@ function MeetingSummaryView({
         </ul>
       </div>
     </section>
+  );
+}
+
+/** Confirms before ending the meeting for everyone (replaces the browser's window.confirm). */
+function EndMeeting({
+  pending,
+  onEnd,
+}: {
+  pending: boolean;
+  onEnd: () => void;
+}) {
+  return (
+    <AlertDialog.Root>
+      <AlertDialog.Trigger
+        render={<Button size="sm" variant="destructive" disabled={pending} />}
+      >
+        <Square /> End meeting
+      </AlertDialog.Trigger>
+      <AlertDialog.Portal>
+        <AlertDialog.Backdrop className="fixed inset-0 bg-black/40" />
+        <AlertDialog.Viewport className="fixed inset-0 grid place-items-center p-4">
+          <AlertDialog.Popup className="w-full max-w-sm space-y-4 rounded-xl border bg-background p-5 shadow-lg">
+            <div className="space-y-1">
+              <AlertDialog.Title className="text-base font-semibold">
+                End the meeting?
+              </AlertDialog.Title>
+              <AlertDialog.Description className="text-sm text-muted-foreground">
+                The meeting ends for everyone.
+              </AlertDialog.Description>
+            </div>
+            <div className="flex justify-end gap-2">
+              <AlertDialog.Close render={<Button variant="outline" />}>
+                Cancel
+              </AlertDialog.Close>
+              <AlertDialog.Close
+                render={<Button variant="destructive" />}
+                onClick={onEnd}
+              >
+                End meeting
+              </AlertDialog.Close>
+            </div>
+          </AlertDialog.Popup>
+        </AlertDialog.Viewport>
+      </AlertDialog.Portal>
+    </AlertDialog.Root>
   );
 }
