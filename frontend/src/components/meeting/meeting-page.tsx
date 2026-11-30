@@ -1,6 +1,15 @@
 "use client";
 
-import { ArrowLeft, Play, Square, Users } from "lucide-react";
+import {
+  ArrowLeft,
+  Check,
+  Flag,
+  ListChecks,
+  Play,
+  SkipForward,
+  Square,
+  Users,
+} from "lucide-react";
 import { AlertDialog } from "@base-ui/react/alert-dialog";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
@@ -45,6 +54,8 @@ function Meeting({
   const write = useMeetingWrite(team.id);
   const { mutate } = write;
   const state = meeting.data;
+  const [endOpen, setEndOpen] = useState(false);
+  const [speed, setSpeed] = useState(1); // demo only: scales the on-screen timer, this browser only
   // The last meeting seen on this page: when the state turns null, that meeting has ended and we show its summary.
   const [lastId, setLastId] = useState<string | null>(null);
   if (state && state.id !== lastId) setLastId(state.id);
@@ -106,75 +117,182 @@ function Meeting({
   }
 
   const isFacilitator = state.facilitator_id === me.id;
+  const cur = AGENDA.indexOf(state.section);
   return (
     <>
       {title}
       {error}
-      {/* One bar for the whole meeting: agenda steps, timer, who is here, and the exit. Content gets the full width. */}
-      <section
-        aria-label="Meeting"
-        className="flex flex-wrap items-center gap-x-6 gap-y-3 rounded-lg border p-3"
-      >
-        <ol aria-label="Agenda" className="flex flex-wrap items-center gap-1">
-          {AGENDA.map((section, i) => {
-            const current = section === state.section;
-            const label = `${SECTION_LABEL[section]} · ${state.section_seconds[section] / 60} min`;
-            const cls = `flex items-center gap-2 rounded-md px-3 py-1.5 text-sm ${current ? "bg-primary font-medium text-primary-foreground" : "text-muted-foreground"}`;
-            return (
-              <li key={section} aria-current={current ? "step" : undefined}>
-                {isFacilitator && !current ? (
-                  <button
-                    type="button"
-                    aria-label={`Go to ${SECTION_LABEL[section]}`}
-                    disabled={write.isPending}
-                    className={`${cls} hover:bg-muted hover:text-foreground disabled:opacity-50`}
-                    onClick={() =>
-                      mutate({ kind: "advance", meetingId: state.id, section })
-                    }
-                  >
-                    <span className="tabular-nums">{i + 1}</span> {label}
-                  </button>
-                ) : (
-                  <span className={cls}>
-                    <span className="tabular-nums">{i + 1}</span> {label}
-                    {current && (
-                      <SectionTimer
-                        state={state}
-                        receivedAt={meeting.dataUpdatedAt}
-                      />
-                    )}
-                  </span>
-                )}
-              </li>
-            );
-          })}
-        </ol>
-
-        <div className="ml-auto flex flex-wrap items-center gap-3">
-          <p
-            aria-label="Attendees"
-            className="flex items-center gap-1.5 text-sm text-muted-foreground"
-          >
-            <Users className="size-4" aria-hidden />
-            {state.attendees.length} here:{" "}
-            {state.attendees
-              .map(
-                (a) =>
-                  a.name +
-                  (a.id === state.facilitator_id ? " (facilitator)" : "") +
-                  (a.role === "observer" ? " (observer)" : ""),
-              )
-              .join(", ")}
-          </p>
-          {isFacilitator && (
-            <EndMeeting
-              pending={write.isPending}
-              onEnd={() => mutate({ kind: "end", meetingId: state.id })}
+      <div className="grid items-start gap-6 md:grid-cols-[16rem_minmax(0,1fr)_13rem]">
+        {/* Left: the agenda as a vertical list. */}
+        <aside aria-label="Meeting" className="space-y-3">
+          <p className="flex items-center gap-1.5 text-sm font-medium text-emerald-700">
+            <span
+              aria-hidden
+              className="size-2 animate-pulse rounded-full bg-emerald-500"
             />
+            In progress
+          </p>
+          <ol aria-label="Agenda" className="space-y-2">
+            {AGENDA.map((section, i) => {
+              const current = section === state.section;
+              const passed = i < cur;
+              const body = (
+                <>
+                  <span className="flex items-center gap-2 text-sm font-medium">
+                    <span
+                      aria-hidden
+                      className={`grid size-5 place-items-center rounded-full text-xs ${current ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"}`}
+                    >
+                      {passed ? <Check className="size-3" /> : i + 1}
+                    </span>
+                    {SECTION_LABEL[section]}
+                    <span className="ml-auto text-xs font-normal text-muted-foreground">
+                      {state.section_seconds[section] / 60} min
+                    </span>
+                  </span>
+                </>
+              );
+              const cls = `block w-full space-y-2 rounded-lg border p-3 text-left ${current ? "border-primary bg-muted/50" : passed ? "text-muted-foreground" : ""}`;
+              return (
+                <li key={section} aria-current={current ? "step" : undefined}>
+                  {isFacilitator && !current ? (
+                    <button
+                      type="button"
+                      aria-label={`Go to ${SECTION_LABEL[section]}`}
+                      disabled={write.isPending}
+                      className={`${cls} hover:bg-muted disabled:opacity-50`}
+                      onClick={() =>
+                        mutate({
+                          kind: "advance",
+                          meetingId: state.id,
+                          section,
+                        })
+                      }
+                    >
+                      {body}
+                    </button>
+                  ) : (
+                    <div className={cls}>{body}</div>
+                  )}
+                </li>
+              );
+            })}
+          </ol>
+        </aside>
+
+        {/* Middle: the current part with its timer. */}
+        <div className="min-w-0 space-y-3">
+          <section
+            aria-label="Current part"
+            className="space-y-3 rounded-lg border p-4"
+          >
+            <h2 className="flex items-center gap-2 text-sm font-semibold">
+              <span
+                aria-hidden
+                className="grid size-5 place-items-center rounded-full bg-primary text-xs text-primary-foreground"
+              >
+                {cur + 1}
+              </span>
+              {SECTION_LABEL[state.section]}
+              <span className="ml-auto text-xs font-normal text-muted-foreground">
+                {state.section_seconds[state.section] / 60} min
+              </span>
+            </h2>
+            <div className="flex items-end gap-2">
+              <div className="flex-1">
+                <SectionTimer
+                  key={state.section} // new section = new timer from 0
+                  state={state}
+                  receivedAt={meeting.dataUpdatedAt}
+                  speed={speed}
+                  onSpeed={setSpeed}
+                />
+              </div>
+              {isFacilitator && (
+                <Button
+                  size="icon"
+                  variant="outline"
+                  disabled={write.isPending}
+                  title={
+                    AGENDA[cur + 1]
+                      ? `End ${SECTION_LABEL[state.section]}, start ${SECTION_LABEL[AGENDA[cur + 1]]}`
+                      : `End ${SECTION_LABEL[state.section]} and the meeting`
+                  }
+                  aria-label={`End part: ${SECTION_LABEL[state.section]}`}
+                  onClick={() =>
+                    AGENDA[cur + 1]
+                      ? mutate({
+                          kind: "advance",
+                          meetingId: state.id,
+                          section: AGENDA[cur + 1],
+                        })
+                      : setEndOpen(true)
+                  }
+                >
+                  {AGENDA[cur + 1] ? <SkipForward /> : <Flag />}
+                </Button>
+              )}
+            </div>
+          </section>
+          {isFacilitator && (
+            <>
+              <Button
+                size="sm"
+                variant="destructive"
+                className="w-full"
+                disabled={write.isPending}
+                onClick={() => setEndOpen(true)}
+              >
+                <Square /> End meeting
+              </Button>
+              <EndMeeting
+                open={endOpen}
+                onOpenChange={setEndOpen}
+                onEnd={() => mutate({ kind: "end", meetingId: state.id })}
+              />
+            </>
           )}
         </div>
-      </section>
 
+        {/* Right: who is in the meeting. */}
+        <section
+          aria-label="Participants"
+          className="space-y-3 rounded-lg border p-4"
+        >
+          <h2 className="flex items-center gap-2 text-sm font-semibold">
+            <Users className="size-4" aria-hidden /> Participants (
+            {state.attendees.length})
+          </h2>
+          <ul className="max-h-48 space-y-2 overflow-y-auto pr-1 text-sm">
+            {state.attendees.map((a) => (
+              <li key={a.id} className="flex items-center gap-2">
+                <span
+                  aria-hidden
+                  className="grid size-7 shrink-0 place-items-center rounded-full bg-muted text-xs font-medium"
+                >
+                  {a.name
+                    .split(" ")
+                    .map((w) => w[0])
+                    .join("")
+                    .slice(0, 2)}
+                </span>
+                <span className="min-w-0">
+                  <span className="block truncate">{a.name}</span>
+                  <span className="block text-xs text-muted-foreground">
+                    {a.id === state.facilitator_id
+                      ? "Facilitator"
+                      : a.role === "observer"
+                        ? "Observer"
+                        : "Member"}
+                  </span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      </div>
+
+      {/* Below: the active part, full width. */}
       <div className="min-w-0 space-y-6">
         {state.section === "scorecard" && (
           <ScorecardSection teamId={team.id} canEdit={canEdit} />
@@ -202,36 +320,81 @@ const mmss = (seconds: number) =>
 
 /** Counts up from the server's section start. The server-vs-browser clock skew is measured when the state
  * arrives, so every screen shows the same time and a section never advances on its own. */
+const SPEEDS = [1, 10, 60, 120];
+
 function SectionTimer({
   state,
   receivedAt,
+  speed,
+  onSpeed,
 }: {
   state: MeetingState;
   receivedAt: number;
+  speed: number;
+  onSpeed: (speed: number) => void;
 }) {
-  const [now, setNow] = useState(receivedAt);
+  const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
-    const tick = setInterval(() => setNow(Date.now()), 1000);
+    // Fast enough that 60x/120x look smooth instead of hopping a minute per tick.
+    const tick = setInterval(() => setNow(Date.now()), 100);
     return () => clearInterval(tick);
   }, []);
 
-  const skew = Date.parse(state.server_now) - receivedAt;
-  const elapsed = Math.max(
-    0,
-    Math.floor((now + skew - Date.parse(state.section_started_at)) / 1000),
-  );
+  // Measured once: refetches (websocket updates) would otherwise re-measure it with different latency and nudge the timer.
+  const [skew] = useState(() => Date.parse(state.server_now) - receivedAt);
+  // The timer is a line: value = base + time since `at` x speed. Changing speed starts a new segment
+  // from the current value, so it never jumps.
+  const [seg, setSeg] = useState({
+    at: Date.parse(state.section_started_at),
+    base: 0,
+    speed,
+  });
+  const valueAt = (t: number) => seg.base + ((t - seg.at) / 1000) * seg.speed;
+  const elapsed = Math.max(0, Math.floor(valueAt(now + skew)));
   const box = state.section_seconds[state.section];
   const over = elapsed > box;
   return (
-    <p
-      className={`tabular-nums ${over ? "font-medium text-red-200" : "text-primary-foreground/80"}`}
-    >
-      {mmss(elapsed)} / {mmss(box)}
-      {over && ` · over time by ${mmss(elapsed - box)}`}
-    </p>
+    <div className="space-y-1">
+      <p
+        className={`text-lg font-semibold tabular-nums ${over ? "text-red-700" : ""}`}
+      >
+        {mmss(elapsed)}{" "}
+        <span className="text-xs font-normal text-muted-foreground">
+          / {mmss(box)}
+          {over && ` · over by ${mmss(elapsed - box)}`}
+        </span>
+      </p>
+      <div className="h-1.5 rounded-full bg-muted" aria-hidden>
+        <div
+          className={`h-full rounded-full ${over ? "bg-red-600" : "bg-primary"}`}
+          style={{ width: `${Math.min(100, (elapsed / box) * 100)}%` }}
+        />
+      </div>
+      <div
+        role="group"
+        aria-label="Timer speed"
+        className="flex items-center gap-1 pt-1"
+      >
+        <span className="mr-1 text-xs text-muted-foreground">Speed</span>
+        {SPEEDS.map((n) => (
+          <Button
+            key={n}
+            size="xs"
+            variant={speed === n ? "default" : "outline"}
+            aria-pressed={speed === n}
+            onClick={() => {
+              const t = Date.now() + skew;
+              setSeg({ at: t, base: valueAt(t), speed: n });
+              onSpeed(n);
+            }}
+          >
+            {n}×
+          </Button>
+        ))}
+      </div>
+    </div>
   );
 }
-
 function Conclude({
   state,
   canRate,
@@ -243,65 +406,123 @@ function Conclude({
   myRating?: number;
   onRate: (rating: number) => void;
 }) {
-  const names = new Map(state.attendees.map((a) => [a.id, a.name]));
+  const ratingOf = new Map(state.ratings.map((r) => [r.user_id, r.rating]));
+  const average = state.ratings.length
+    ? state.ratings.reduce((sum, r) => sum + r.rating, 0) / state.ratings.length
+    : null;
   return (
-    <section className="space-y-4 rounded-lg border p-4">
-      <h2 className="font-semibold">Conclude</h2>
-      <div className="space-y-1">
-        <h3 className="text-sm font-medium">New To-Dos</h3>
-        {state.new_todos.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            No To-Dos were added in this meeting.
-          </p>
-        ) : (
-          <ul className="list-disc pl-5 text-sm">
-            {state.new_todos.map((t) => (
-              <li key={t.id}>
-                {t.title}{" "}
-                <span className="text-muted-foreground">· {t.owner_name}</span>
-              </li>
-            ))}
-          </ul>
-        )}
+    <section className="space-y-6 rounded-lg border p-5">
+      <div>
+        <h2 className="text-lg font-semibold">Conclude</h2>
+        <p className="text-sm text-muted-foreground">
+          Recap the new To-Dos, then everyone rates the meeting from 1 to 10.
+        </p>
       </div>
-      {canRate && (
-        <div className="space-y-1">
-          <h3 id="rate-label" className="text-sm font-medium">
-            Rate this meeting
-            {myRating ? " (you can change it until the meeting ends)" : ""}
+
+      <div className="grid gap-8 md:grid-cols-2">
+        <div className="space-y-3">
+          <h3 className="flex items-center gap-2 text-sm font-semibold">
+            <ListChecks className="size-4" aria-hidden /> New To-Dos
+            <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-normal">
+              {state.new_todos.length}
+            </span>
           </h3>
-          <div
-            role="group"
-            aria-labelledby="rate-label"
-            className="flex flex-wrap gap-1"
-          >
-            {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => (
-              <Button
-                key={n}
-                size="sm"
-                variant={myRating === n ? "default" : "outline"}
-                aria-pressed={myRating === n}
-                onClick={() => onRate(n)}
+          {state.new_todos.length === 0 ? (
+            <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">
+              No To-Dos were added in this meeting.
+            </p>
+          ) : (
+            <ul className="space-y-2">
+              {state.new_todos.map((t) => (
+                <li
+                  key={t.id}
+                  className="flex items-center justify-between gap-3 rounded-lg border px-3 py-2 text-sm"
+                >
+                  <span className="min-w-0 font-medium">{t.title}</span>
+                  <span className="shrink-0 rounded-full bg-muted px-2.5 py-0.5 text-xs">
+                    {t.owner_name}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+
+        <div className="space-y-4">
+          {canRate && (
+            <div className="space-y-2">
+              <h3 id="rate-label" className="text-sm font-semibold">
+                Rate this meeting
+              </h3>
+              <div
+                role="group"
+                aria-labelledby="rate-label"
+                className="grid grid-cols-10 gap-1"
               >
-                {n}
-              </Button>
-            ))}
+                {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => (
+                  <Button
+                    key={n}
+                    size="lg"
+                    variant={myRating === n ? "default" : "outline"}
+                    aria-pressed={myRating === n}
+                    className="tabular-nums"
+                    onClick={() => onRate(n)}
+                  >
+                    {n}
+                  </Button>
+                ))}
+              </div>
+              <p className="flex justify-between text-xs text-muted-foreground">
+                <span>1 · Poor</span>
+                <span>10 · Great</span>
+              </p>
+              {myRating ? (
+                <p className="text-xs text-muted-foreground">
+                  You rated {myRating}. You can change it until the meeting
+                  ends.
+                </p>
+              ) : null}
+            </div>
+          )}
+
+          <div className="space-y-2">
+            <h3 className="flex items-center justify-between text-sm font-semibold">
+              <span>
+                Ratings · {state.ratings.length} of {state.attendees.length}
+              </span>
+              {average !== null && (
+                <span className="text-xs font-normal text-muted-foreground">
+                  Average{" "}
+                  <span className="text-base font-semibold text-foreground tabular-nums">
+                    {average.toFixed(1)}
+                  </span>
+                </span>
+              )}
+            </h3>
+            <ul className="divide-y rounded-lg border text-sm">
+              {state.attendees.map((a) => {
+                const r = ratingOf.get(a.id);
+                return (
+                  <li
+                    key={a.id}
+                    className="flex items-center justify-between px-3 py-1.5"
+                  >
+                    <span>{a.name}</span>
+                    {r ? (
+                      <span className="rounded-md bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-800 tabular-nums">
+                        {r}
+                      </span>
+                    ) : (
+                      <span className="text-xs text-muted-foreground">
+                        {a.role === "observer" ? "Observer" : "Waiting…"}
+                      </span>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
           </div>
         </div>
-      )}
-      <div className="space-y-1">
-        <h3 className="text-sm font-medium">Ratings</h3>
-        {state.ratings.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No ratings yet.</p>
-        ) : (
-          <ul className="text-sm">
-            {state.ratings.map((r) => (
-              <li key={r.user_id}>
-                {names.get(r.user_id) ?? r.user_id}: {r.rating}
-              </li>
-            ))}
-          </ul>
-        )}
       </div>
     </section>
   );
@@ -386,19 +607,16 @@ function MeetingSummaryView({
 
 /** Confirms before ending the meeting for everyone (replaces the browser's window.confirm). */
 function EndMeeting({
-  pending,
+  open,
+  onOpenChange,
   onEnd,
 }: {
-  pending: boolean;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
   onEnd: () => void;
 }) {
   return (
-    <AlertDialog.Root>
-      <AlertDialog.Trigger
-        render={<Button size="sm" variant="destructive" disabled={pending} />}
-      >
-        <Square /> End meeting
-      </AlertDialog.Trigger>
+    <AlertDialog.Root open={open} onOpenChange={onOpenChange}>
       <AlertDialog.Portal>
         <AlertDialog.Backdrop className="fixed inset-0 bg-black/40" />
         <AlertDialog.Viewport className="fixed inset-0 grid place-items-center p-4">
