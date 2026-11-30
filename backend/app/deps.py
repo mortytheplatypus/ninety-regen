@@ -41,3 +41,13 @@ async def team_writer(team_id: str, user=Depends(get_current_user), conn=Depends
     """Route dependency for /teams/{team_id}/... writes. Returns the current user."""
     await check_team_access(conn, user, team_id, write=True)
     return user
+
+
+async def issue_writer(issue_id: str, user=Depends(get_current_user), conn=Depends(get_conn)) -> dict:
+    """Route dependency for /issues/{issue_id}/... writes: 404 unknown Issue, then the Issue's team's write check.
+    Returns the Issue row (id, team_id, solved_at)."""
+    issue = await conn.fetchrow("SELECT id, team_id, solved_at FROM issues WHERE id = $1", issue_id)
+    if issue is None:
+        raise HTTPException(404, "issue not found")
+    await check_team_access(conn, user, issue["team_id"], write=True)
+    return dict(issue)

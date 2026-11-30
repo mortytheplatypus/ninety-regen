@@ -1,9 +1,9 @@
 """Request and response shapes for the REST API. Dates are company-time calendar dates; datetimes are UTC."""
 from datetime import date, datetime
 from decimal import Decimal
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, StringConstraints
 
 from app.rules.constants import (
     ADMIN, AT_LEAST, AT_MOST, BETWEEN, COMPLETE, EXACTLY, OBSERVER, OFF_TRACK, ON_TRACK, PENDING, TEAM_MEMBER,
@@ -128,3 +128,24 @@ class Rock(BaseModel):
 
 class ScoreIn(BaseModel):
     value: Decimal  # NaN / Infinity are rejected (422)
+
+
+Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
+Priority = Annotated[int, Field(ge=1, le=5)]
+
+
+class Created(BaseModel):
+    id: str
+
+
+class IssueIn(BaseModel):
+    title: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+    priority: Priority | None = None
+
+
+class IssuePriorityIn(BaseModel):
+    priority: Priority | None  # required; null clears it
+
+
+class SolveIn(BaseModel):
+    note: Text
