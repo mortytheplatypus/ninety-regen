@@ -73,7 +73,7 @@ export type IssueAction =
   | { kind: "create"; title: string; priority: number | null }
   | { kind: "priority"; issueId: string; priority: number | null }
   | { kind: "solve"; issueId: string; note: string }
-  | { kind: "fromCell"; measurableId: string; week: string };
+  | { kind: "fromCell"; measurableId: string; week: string; title?: string }; // title: omit for the server's default
 
 /** Create an Issue (directly or from an off-track Scorecard cell), set its priority, or solve it. Refetches Issues and the Scorecard (its open-Issue links). */
 export function useIssueWrite(teamId: string) {
@@ -99,6 +99,7 @@ export function useIssueWrite(teamId: string) {
           return apiSend(
             "POST",
             `/teams/${teamId}/measurables/${action.measurableId}/weeks/${action.week}/issue`,
+            action.title ? { title: action.title } : undefined,
           );
       }
     },

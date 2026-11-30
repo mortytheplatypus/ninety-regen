@@ -26,6 +26,20 @@ async def test_creates_issue_owned_by_clicker_then_returns_it(api):
     assert (again.status_code, again.json()["id"]) == (200, issue_id)
 
 
+async def test_custom_title_is_used_and_blank_or_missing_falls_back(api):
+    res = await api.post(path("m1", "2026-10-26"), json={"title": "  Pipeline review  "}, headers=as_user("u4"))
+    assert res.status_code == 201
+    issues = (await api.get("/api/teams/team_lead/issues", headers=as_user("u4"))).json()
+    assert next(i for i in issues if i["id"] == res.json()["id"])["title"] == "Pipeline review"
+
+    # a custom title on a cell that already has an open Issue returns that Issue untouched
+    again = await api.post(path("m1", "2026-10-26"), json={"title": "Other"}, headers=as_user("u4"))
+    assert (again.status_code, again.json()["id"]) == (200, res.json()["id"])
+
+    assert (await api.post(path("m1", "2026-10-19"), json={"title": "   "}, headers=as_user("u4"))).status_code == 422
+    assert (await api.post(path("m1", "2026-10-19"), json={"title": "x" * 201}, headers=as_user("u4"))).status_code == 422
+
+
 async def test_existing_seeded_issue_is_returned(api):
     res = await api.post(path("m1", "2026-11-02"), headers=as_user("u3"))
     assert (res.status_code, res.json()) == (200, {"id": "i5"})

@@ -1,7 +1,9 @@
 "use client";
 
+import { Dialog } from "@base-ui/react/dialog";
 import { useEffect, useRef, useState } from "react";
 
+import { Button } from "@/components/ui/button";
 import { formatGoal, formatValue, shortDate } from "@/lib/format";
 import { useIssueWrite, useSaveScore, useScorecard } from "@/lib/queries";
 import type { Goal, MeasurableStatus, Scorecard } from "@/lib/types";
@@ -34,7 +36,7 @@ export function ScorecardSection({ teamId, canEdit }: { teamId: string; canEdit:
           pending={save.isPending ? save.variables : undefined}
           onSave={(measurableId, week, value) => save.mutate({ measurableId, week, value })}
           making={making}
-          onMakeIssue={(measurableId, week) => makeIssue.mutate({ kind: "fromCell", measurableId, week })}
+          onMakeIssue={(measurableId, week, title) => makeIssue.mutate({ kind: "fromCell", measurableId, week, title })}
         />
       )}
       {save.isError && (
@@ -67,9 +69,10 @@ function ScorecardTable({
   pending?: Cell & { value: number | null };
   onSave: SaveScore;
   making?: Cell;
-  onMakeIssue: (measurableId: string, week: string) => void;
+  onMakeIssue: (measurableId: string, week: string, title?: string) => void;
 }) {
   const scroller = useRef<HTMLDivElement>(null);
+  const [issueFor, setIssueFor] = useState<(Cell & { name: string }) | null>(null);
   // Narrow screens: start at the newest weeks.
   useEffect(() => {
     if (scroller.current) scroller.current.scrollLeft = scroller.current.scrollWidth;
@@ -77,6 +80,14 @@ function ScorecardTable({
 
   return (
     <div ref={scroller} className="overflow-x-auto">
+      <MakeIssueDialog
+        target={issueFor}
+        onClose={() => setIssueFor(null)}
+        onCreate={(title) => {
+          if (issueFor) onMakeIssue(issueFor.measurableId, issueFor.week, title);
+          setIssueFor(null);
+        }}
+      />
       <table className="w-full border-separate border-spacing-0 text-sm">
         <thead>
           <tr>
@@ -150,7 +161,7 @@ function ScorecardTable({
                           aria-label={`Make it an Issue: ${m.name}, week of ${shortDate(cell.week)}`}
                           disabled={making?.measurableId === m.id && making.week === cell.week}
                           className="mt-0.5 text-[10px] text-red-800 underline underline-offset-2 hover:no-underline disabled:opacity-50"
-                          onClick={() => onMakeIssue(m.id, cell.week)}
+                          onClick={() => setIssueFor({ measurableId: m.id, name: m.name, week: cell.week })}
                         >
                           + Issue
                         </button>
@@ -226,5 +237,60 @@ function EditableScore({
       }}
       onBlur={(e) => commit(e.currentTarget.value)}
     />
+  );
+}
+
+/** "Make it an Issue": the default title is filled in and can be edited before the Issue is created. */
+function MakeIssueDialog({
+  target,
+  onClose,
+  onCreate,
+}: {
+  target: (Cell & { name: string }) | null;
+  onClose: () => void;
+  onCreate: (title: string | undefined) => void;
+}) {
+  const defaultTitle = target ? `${target.name} – week of ${shortDate(target.week)}, ${target.week.slice(0, 4)}` : "";
+  return (
+    <Dialog.Root open={target !== null} onOpenChange={(open) => !open && onClose()}>
+      <Dialog.Portal>
+        <Dialog.Backdrop className="fixed inset-0 bg-black/40" />
+        <Dialog.Viewport className="fixed inset-0 grid place-items-center p-4">
+          <Dialog.Popup className="w-full max-w-md space-y-4 rounded-xl border bg-background p-5 shadow-lg">
+            {/* Remounted per cell, so the field always starts from that cell's default title. */}
+            <form
+              key={target ? `${target.measurableId}-${target.week}` : "closed"}
+              className="space-y-4"
+              onSubmit={(e) => {
+                e.preventDefault();
+                const title = new FormData(e.currentTarget).get("title")?.toString().trim() ?? "";
+                // Unchanged or blank: leave it to the server's default.
+                onCreate(title && title !== defaultTitle ? title : undefined);
+              }}
+            >
+              <div className="space-y-1">
+                <Dialog.Title className="text-base font-semibold">Make it an Issue</Dialog.Title>
+                <Dialog.Description className="text-sm text-muted-foreground">
+                  Edit the title if you like; it starts with the default.
+                </Dialog.Description>
+              </div>
+              <input
+                name="title"
+                autoFocus
+                required
+                maxLength={200}
+                defaultValue={defaultTitle}
+                aria-label="Issue title"
+                className="w-full rounded-md border bg-background px-3 py-2 text-sm"
+              />
+              <div className="flex justify-end gap-2">
+                <Dialog.Close render={<Button type="button" variant="outline" />}>Cancel</Dialog.Close>
+                <Button type="submit">Create Issue</Button>
+              </div>
+            </form>
+          </Dialog.Popup>
+        </Dialog.Viewport>
+      </Dialog.Portal>
+    </Dialog.Root>
   );
 }

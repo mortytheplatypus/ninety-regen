@@ -4,7 +4,7 @@ from uuid import uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Response
 
-from app.api.schemas import Created, ScoreIn
+from app.api.schemas import Created, MakeIssueIn, ScoreIn
 from app.core.clock import clock
 from app.db import get_conn
 from app.deps import team_writer
@@ -51,7 +51,7 @@ async def delete_score(team_id: str, measurable_id: str, week: date,
              status_code=201, responses={200: {"model": Created, "description": "The existing unsolved Issue"}},
              summary="Make it an Issue: create an Issue for an off-track cell, or return its unsolved one")
 async def make_issue(team_id: str, measurable_id: str, week: date, response: Response,
-                     user=Depends(team_writer), conn=Depends(get_conn)):
+                     body: MakeIssueIn | None = None, user=Depends(team_writer), conn=Depends(get_conn)):
     await _check_cell(conn, team_id, measurable_id, week)
     m = await conn.fetchrow("SELECT name, goal_type, goal_value, goal_min, goal_max FROM measurables WHERE id = $1",
                             measurable_id)
@@ -61,7 +61,8 @@ async def make_issue(team_id: str, measurable_id: str, week: date, response: Res
     if measurable_status(goal_from_row(m), value, week, clock.now()) != OFF_TRACK:
         raise HTTPException(409, "only an off-track cell can be made an Issue")
 
-    title = f"{m['name']} – week of {week.strftime('%b')} {week.day}, {week.year}"
+    # The caller may name the Issue; otherwise the default. (An already-open Issue for the cell is returned as is.)
+    title = (body and body.title) or f"{m['name']} – week of {week.strftime('%b')} {week.day}, {week.year}"
     # Duplicate-free under concurrency: the partial unique index uq_open_measurable_issue allows one unsolved
     # Issue per cell. A racing insert waits for the winner's commit, then DO NOTHING; each statement here runs
     # in its own READ COMMITTED snapshot, so the follow-up SELECT sees the winner's row. Loop in case that

@@ -145,6 +145,10 @@ class IssueIn(BaseModel):
     priority: Priority | None = None
 
 
+class MakeIssueIn(BaseModel):
+    title: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)] | None = None  # None: the default title
+
+
 class IssuePriorityIn(BaseModel):
     priority: Priority | None  # required; null clears it
 
