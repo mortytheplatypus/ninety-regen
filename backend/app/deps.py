@@ -51,3 +51,12 @@ async def issue_writer(issue_id: str, user=Depends(get_current_user), conn=Depen
         raise HTTPException(404, "issue not found")
     await check_team_access(conn, user, issue["team_id"], write=True)
     return dict(issue)
+
+
+async def todo_writer(todo_id: str, user=Depends(get_current_user), conn=Depends(get_conn)) -> dict:
+    """Route dependency for /todos/{todo_id}/... writes: 404 unknown To-Do, then the To-Do's team's write check."""
+    todo = await conn.fetchrow("SELECT id, team_id FROM todos WHERE id = $1", todo_id)
+    if todo is None:
+        raise HTTPException(404, "todo not found")
+    await check_team_access(conn, user, todo["team_id"], write=True)
+    return dict(todo)

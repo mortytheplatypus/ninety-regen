@@ -149,3 +149,8 @@ class IssuePriorityIn(BaseModel):
 
 class SolveIn(BaseModel):
     note: Text
+
+
+class TodoIn(BaseModel):
+    title: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+    owner_id: str

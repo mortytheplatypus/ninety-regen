@@ -19,5 +19,7 @@ OBSERVER = "observer"
 
 # To-Do completion target, in percent
 TODO_TARGET_PERCENT = 90
+# A To-Do added to an Issue is due this many days after today (company calendar)
+TODO_DUE_DAYS = 7
 
 PERCENT_MAX = 100

@@ -3,7 +3,7 @@ from contextlib import asynccontextmanager
 from fastapi import Depends, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api import issues, scorecard, teams
+from app.api import issues, scorecard, teams, todos
 from app.db import create_pool, get_conn
 
 
@@ -19,6 +19,7 @@ app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:3000"], allo
 app.include_router(teams.router)
 app.include_router(scorecard.router)
 app.include_router(issues.router)
+app.include_router(todos.router)
 
 
 @app.get("/health")
