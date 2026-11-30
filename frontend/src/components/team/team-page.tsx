@@ -9,6 +9,7 @@ import { useUserId } from "@/lib/session";
 
 import { IssuesSection } from "./issues-section";
 import { ScorecardSection } from "./scorecard-section";
+import { TodosSection } from "./todos-section";
 
 export function TeamPage() {
   const { teamId } = useParams<{ teamId: string }>();
@@ -33,6 +34,7 @@ export function TeamPage() {
             <h1 className="text-xl font-semibold">{team.name}</h1>
             <ScorecardSection teamId={team.id} />
             <IssuesSection teamId={team.id} />
+            <TodosSection teamId={team.id} />
           </>
         ) : (
           <p className="text-destructive">You don&apos;t have access to this team. Pick one of your teams above.</p>

@@ -66,3 +66,28 @@ export interface Issue {
   resolution_note: string | null;
   source: IssueSource | null;
 }
+
+export interface Todo {
+  id: string;
+  title: string;
+  owner_id: string;
+  owner_name: string;
+  due_date: string;
+  done_at: string | null;
+  overdue: boolean;
+  source_issue_id: string | null;
+  source_issue_title: string | null;
+}
+
+export interface Completion {
+  due: number;
+  done: number;
+  rate_percent: number;
+  meets_target: boolean;
+}
+
+export interface TodoList {
+  todos: Todo[];
+  completion_week: string;
+  completion: Completion | null;
+}
