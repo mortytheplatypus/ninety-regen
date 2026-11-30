@@ -33,7 +33,8 @@ export function TeamPage() {
         {team ? (
           <>
             <h1 className="text-xl font-semibold">{team.name}</h1>
-            <ScorecardSection teamId={team.id} />
+            {/* UX only: the server refuses observer writes anyway (403). */}
+            <ScorecardSection teamId={team.id} canEdit={me.data.role !== "observer"} />
             <IssuesSection teamId={team.id} />
             <TodosSection teamId={team.id} />
             <RocksSection teamId={team.id} />
