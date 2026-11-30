@@ -14,6 +14,7 @@ EXACTLY = "exactly"
 
 # User roles (company-wide)
 ADMIN = "admin"
+TEAM_MEMBER = "team_member"
 OBSERVER = "observer"
 
 # To-Do completion target, in percent
