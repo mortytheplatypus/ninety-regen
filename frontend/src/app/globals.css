@@ -51,6 +51,7 @@
     cursor: not-allowed;
   }
   html {
+    scrollbar-gutter: stable;
     @apply font-sans;
   }
 }

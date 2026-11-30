@@ -72,7 +72,7 @@ function TeamContent({ team, canEdit }: { team: TeamRef; canEdit: boolean }) {
             role="tab"
             id={`tab-${t.id}`}
             aria-selected={tab === t.id}
-            aria-controls="tab-panel"
+            aria-controls={`panel-${t.id}`}
             onClick={() => setTab(t.id)}
             className={`-mb-px flex items-center gap-1.5 border-b-2 px-4 py-2 text-sm font-medium ${
               tab === t.id ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"
@@ -82,10 +82,14 @@ function TeamContent({ team, canEdit }: { team: TeamRef; canEdit: boolean }) {
           </button>
         ))}
       </div>
-      <div role="tabpanel" id="tab-panel" aria-labelledby={`tab-${tab}`}>
-        {tab === "issues" && <IssuesSection teamId={team.id} canEdit={canEdit} />}
-        {tab === "todos" && <TodosSection teamId={team.id} canEdit={canEdit} />}
-        {tab === "rocks" && <RocksSection teamId={team.id} />}
+      <div className="min-h-[28rem]">
+        {TABS.map((t) => (
+          <div key={t.id} role="tabpanel" id={`panel-${t.id}`} aria-labelledby={`tab-${t.id}`} hidden={tab !== t.id}>
+            {t.id === "issues" && <IssuesSection teamId={team.id} canEdit={canEdit} />}
+            {t.id === "todos" && <TodosSection teamId={team.id} canEdit={canEdit} />}
+            {t.id === "rocks" && <RocksSection teamId={team.id} />}
+          </div>
+        ))}
       </div>
     </>
   );
