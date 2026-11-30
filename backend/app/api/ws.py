@@ -2,7 +2,7 @@
 from fastapi import APIRouter, HTTPException, WebSocket, WebSocketDisconnect
 
 from app.api.meetings import active_state
-from app.deps import check_team_access, get_current_user
+from app.deps import check_team_access, get_current_user, origin_allowed
 from app.realtime import sockets
 
 router = APIRouter()
@@ -10,6 +10,10 @@ router = APIRouter()
 
 @router.websocket("/ws/teams/{team_id}")
 async def team_socket(ws: WebSocket, team_id: str):
+    # CORS doesn't apply to WebSockets, so check the page's origin here (cross-site WebSocket hijacking).
+    if not origin_allowed(ws):
+        await ws.close(code=4403)
+        return
     async with ws.app.state.pool.acquire() as conn:
         try:
             # the browser sends the session cookie on the handshake (same site as the page)

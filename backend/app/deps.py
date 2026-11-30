@@ -1,10 +1,19 @@
 """Who is calling, and may they touch this team? Every route gets its permission from here (brief 2.4)."""
+from urllib.parse import urlsplit
+
 from fastapi import Depends, HTTPException
 from starlette.requests import HTTPConnection
 
 from app.auth import COOKIE, user_id_from_token
+from app.core.config import CORS_ORIGINS
 from app.db import get_conn
 from app.rules.constants import ADMIN, OBSERVER
+
+
+def origin_allowed(http: HTTPConnection) -> bool:
+    """No Origin (curl, tests), the web app's origin, or the API's own (Swagger at /docs)."""
+    origin = http.headers.get("origin")
+    return not origin or origin in CORS_ORIGINS or urlsplit(origin).netloc == http.headers.get("host")
 
 
 async def load_user(conn, user_id: str | None) -> dict:
