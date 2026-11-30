@@ -1,11 +1,21 @@
+import asyncio
 import json
+import os
+import subprocess
+import sys
 from datetime import date, datetime
+from pathlib import Path
 
 import asyncpg
 import pytest
 
+from app.core.config import DB_NAME
 from app.db import PG_DSN
-from seed.load import SEED_FILE
+from seed.load import SEED_FILE, load
+
+# Tests never touch the dev DB: they run on its `_test` twin, so browser edits can't break them.
+TEST_DB = f"{DB_NAME}_test"
+TEST_DSN = PG_DSN.rsplit("/", 1)[0] + "/" + TEST_DB
 
 
 def parse_timestamp(text):
@@ -45,10 +55,42 @@ def seed():
     return data
 
 
+async def reset_test_db(conn):
+    """Empty every app table and reseed, so the test DB holds exactly seed.json."""
+    tables = await conn.fetch("SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename <> 'alembic_version'")
+    async with conn.transaction():
+        await conn.execute(f"TRUNCATE {', '.join(t['tablename'] for t in tables)} CASCADE")
+        await load(conn, json.loads(SEED_FILE.read_text(encoding="utf-8")))
+
+
+async def _run_on(dsn, fn):
+    c = await asyncpg.connect(dsn)
+    try:
+        await fn(c)
+    finally:
+        await c.close()
+
+
+async def _create_test_db(c):
+    if not await c.fetchval("SELECT 1 FROM pg_database WHERE datname = $1", TEST_DB):
+        await c.execute(f'CREATE DATABASE "{TEST_DB}"')
+
+
+@pytest.fixture(scope="session")
+def test_db():
+    """Once per run: create `<DB_NAME>_test` if missing, migrate it, reset it to the seed. Returns its DSN."""
+    asyncio.run(_run_on(PG_DSN, _create_test_db))
+    # Alembic's env.py builds its URL from DB_NAME, so point it at the test DB.
+    subprocess.run([sys.executable, "-m", "alembic", "upgrade", "head"], check=True,
+                   cwd=Path(__file__).resolve().parents[1], env={**os.environ, "DB_NAME": TEST_DB})
+    asyncio.run(_run_on(TEST_DSN, reset_test_db))
+    return TEST_DSN
+
+
 @pytest.fixture
-async def conn():
-    """Needs the db up, migrated and seeded. Everything the test does is rolled back."""
-    c = await asyncpg.connect(PG_DSN)
+async def conn(test_db):
+    """A connection to the seeded test DB. Everything the test does is rolled back."""
+    c = await asyncpg.connect(test_db)
     tx = c.transaction()
     await tx.start()
     yield c

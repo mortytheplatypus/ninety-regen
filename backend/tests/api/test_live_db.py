@@ -1,6 +1,6 @@
 import asyncpg
 
-from tests.api.conftest import TEST_DB, reset_test_db
+from tests.conftest import TEST_DB, reset_test_db
 
 
 async def test_live_api_uses_real_pool_on_test_db(live_api, test_db):
