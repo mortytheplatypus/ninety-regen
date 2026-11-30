@@ -25,6 +25,8 @@ export function TeamPage() {
   if (!userId || !me.data) return null;
   // UX only: the server refuses this team's data anyway (403).
   const team = me.data.teams.find((t) => t.id === teamId);
+  // UX only: the server refuses observer writes anyway (403).
+  const canEdit = me.data.role !== "observer";
 
   return (
     <>
@@ -33,9 +35,8 @@ export function TeamPage() {
         {team ? (
           <>
             <h1 className="text-xl font-semibold">{team.name}</h1>
-            {/* UX only: the server refuses observer writes anyway (403). */}
-            <ScorecardSection teamId={team.id} canEdit={me.data.role !== "observer"} />
-            <IssuesSection teamId={team.id} />
+            <ScorecardSection teamId={team.id} canEdit={canEdit} />
+            <IssuesSection teamId={team.id} canEdit={canEdit} />
             <TodosSection teamId={team.id} />
             <RocksSection teamId={team.id} />
           </>

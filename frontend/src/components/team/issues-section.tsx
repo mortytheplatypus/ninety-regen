@@ -4,12 +4,14 @@ import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { companyDate, shortDate } from "@/lib/format";
-import { useIssues } from "@/lib/queries";
+import { useIssues, useIssueWrite } from "@/lib/queries";
 import type { Issue } from "@/lib/types";
 
 type State = "open" | "solved";
 
-export function IssuesSection({ teamId }: { teamId: string }) {
+const FIELD = "rounded-md border bg-background px-2 py-1 text-sm";
+
+export function IssuesSection({ teamId, canEdit }: { teamId: string; canEdit: boolean }) {
   const [state, setState] = useState<State>("open");
   const query = useIssues(teamId, state);
 
@@ -25,13 +27,14 @@ export function IssuesSection({ teamId }: { teamId: string }) {
           ))}
         </div>
       </div>
+      {canEdit && state === "open" && <CreateIssueForm teamId={teamId} />}
       {query.isPending && <p className="text-sm">Loading…</p>}
       {query.isError && <p className="text-sm text-destructive">Couldn&apos;t load Issues: {query.error.message}</p>}
       {query.data?.length === 0 && <p className="text-sm text-muted-foreground">No {state} Issues.</p>}
       {query.data && query.data.length > 0 && (
         <ol className="divide-y">
           {query.data.map((issue) => (
-            <IssueRow key={issue.id} issue={issue} />
+            <IssueRow key={issue.id} issue={issue} teamId={teamId} canEdit={canEdit && !issue.solved_at} />
           ))}
         </ol>
       )}
@@ -39,21 +42,132 @@ export function IssuesSection({ teamId }: { teamId: string }) {
   );
 }
 
-function IssueRow({ issue }: { issue: Issue }) {
+function PrioritySelect({ value, onChange, label }: { value: number | null; onChange: (p: number | null) => void; label: string }) {
   return (
-    <li className="flex gap-3 py-2 text-sm">
-      <span className="w-8 shrink-0 text-center font-medium tabular-nums" title="Priority">
-        {issue.priority ?? "—"}
-      </span>
-      <div className="min-w-0 space-y-0.5">
-        <div className="font-medium">{issue.title}</div>
-        <div className="text-xs text-muted-foreground">
-          {issue.owner_name}
-          {issue.source && ` · from ${issue.source.measurable_name}, week of ${shortDate(issue.source.week_start)}`}
-          {issue.solved_at && ` · solved ${companyDate(issue.solved_at)}`}
+    <select
+      aria-label={label}
+      className={FIELD}
+      value={value ?? ""}
+      onChange={(e) => onChange(e.target.value === "" ? null : Number(e.target.value))}
+    >
+      <option value="">—</option>
+      {[5, 4, 3, 2, 1].map((p) => (
+        <option key={p} value={p}>
+          {p}
+        </option>
+      ))}
+    </select>
+  );
+}
+
+function CreateIssueForm({ teamId }: { teamId: string }) {
+  const write = useIssueWrite(teamId);
+  const [title, setTitle] = useState("");
+  const [priority, setPriority] = useState<number | null>(null);
+
+  return (
+    <form
+      className="flex flex-wrap items-center gap-2"
+      onSubmit={(e) => {
+        e.preventDefault();
+        write.mutate(
+          { kind: "create", title: title.trim(), priority },
+          {
+            onSuccess: () => {
+              setTitle("");
+              setPriority(null);
+            },
+          },
+        );
+      }}
+    >
+      <input
+        required
+        maxLength={200}
+        value={title}
+        onChange={(e) => setTitle(e.target.value)}
+        placeholder="New Issue"
+        aria-label="New Issue title"
+        className={`min-w-48 flex-1 ${FIELD}`}
+      />
+      <PrioritySelect value={priority} onChange={setPriority} label="New Issue priority" />
+      <Button type="submit" size="sm" disabled={write.isPending || !title.trim()}>
+        Add Issue
+      </Button>
+      {write.isError && (
+        <p role="alert" className="w-full text-sm text-destructive">
+          Couldn&apos;t add the Issue: {write.error.message}
+        </p>
+      )}
+    </form>
+  );
+}
+
+function IssueRow({ issue, teamId, canEdit }: { issue: Issue; teamId: string; canEdit: boolean }) {
+  const write = useIssueWrite(teamId);
+  const [solving, setSolving] = useState(false);
+  const [note, setNote] = useState("");
+
+  return (
+    <li className="space-y-2 py-2 text-sm">
+      <div className="flex gap-3">
+        <span className="w-14 shrink-0 text-center font-medium tabular-nums">
+          {canEdit ? (
+            <PrioritySelect
+              value={issue.priority}
+              label={`Priority of ${issue.title}`}
+              onChange={(priority) => write.mutate({ kind: "priority", issueId: issue.id, priority })}
+            />
+          ) : (
+            <span title="Priority">{issue.priority ?? "—"}</span>
+          )}
+        </span>
+        <div className="min-w-0 flex-1 space-y-0.5">
+          <div className="font-medium">{issue.title}</div>
+          <div className="text-xs text-muted-foreground">
+            {issue.owner_name}
+            {issue.source && ` · from ${issue.source.measurable_name}, week of ${shortDate(issue.source.week_start)}`}
+            {issue.solved_at && ` · solved ${companyDate(issue.solved_at)}`}
+          </div>
+          {issue.resolution_note && <p className="text-muted-foreground">{issue.resolution_note}</p>}
         </div>
-        {issue.resolution_note && <p className="text-muted-foreground">{issue.resolution_note}</p>}
+        {canEdit && !solving && (
+          <Button size="sm" variant="outline" onClick={() => setSolving(true)}>
+            Solve
+          </Button>
+        )}
       </div>
+      {solving && (
+        <form
+          className="flex flex-wrap items-center gap-2 pl-[4.25rem]"
+          onSubmit={(e) => {
+            e.preventDefault();
+            write.mutate({ kind: "solve", issueId: issue.id, note: note.trim() });
+          }}
+        >
+          <input
+            autoFocus
+            required
+            maxLength={2000}
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            placeholder="How was it solved?"
+            aria-label={`Resolution note for ${issue.title}`}
+            className={`min-w-48 flex-1 ${FIELD}`}
+          />
+          <Button type="submit" size="sm" disabled={write.isPending || !note.trim()}>
+            Mark solved
+          </Button>
+          <Button type="button" size="sm" variant="ghost" onClick={() => setSolving(false)}>
+            Cancel
+          </Button>
+        </form>
+      )}
+      {write.isError && (
+        <p role="alert" className="pl-[4.25rem] text-destructive">
+          Couldn&apos;t save: {write.error.message}
+        </p>
+      )}
     </li>
   );
 }

@@ -43,6 +43,34 @@ export function useSaveScore(teamId: string) {
   });
 }
 
+export type IssueAction =
+  | { kind: "create"; title: string; priority: number | null }
+  | { kind: "priority"; issueId: string; priority: number | null }
+  | { kind: "solve"; issueId: string; note: string };
+
+/** Create an Issue, set its priority, or solve it. Refetches Issues and the Scorecard (its open-Issue links). */
+export function useIssueWrite(teamId: string) {
+  const userId = useUserId() ?? null;
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (action: IssueAction) => {
+      switch (action.kind) {
+        case "create":
+          return apiSend("POST", `/teams/${teamId}/issues`, userId, { title: action.title, priority: action.priority });
+        case "priority":
+          return apiSend("PATCH", `/issues/${action.issueId}`, userId, { priority: action.priority });
+        case "solve":
+          return apiSend("POST", `/issues/${action.issueId}/solve`, userId, { note: action.note });
+      }
+    },
+    onSettled: () =>
+      Promise.all([
+        client.invalidateQueries({ queryKey: [userId, "/issues", teamId] }),
+        client.invalidateQueries({ queryKey: [userId, "/scorecard", teamId] }),
+      ]),
+  });
+}
+
 export function useIssues(teamId: string, state: "open" | "solved") {
   const userId = useUserId();
   return useQuery({
