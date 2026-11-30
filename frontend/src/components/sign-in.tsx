@@ -1,7 +1,5 @@
 "use client";
 
-import Link from "next/link";
-
 import { Button } from "@/components/ui/button";
 import { useUsers } from "@/lib/queries";
 import { setUserId } from "@/lib/session";
@@ -28,9 +26,6 @@ export function SignIn() {
           </li>
         ))}
       </ul>
-      <Link href="/db" className="block text-xs text-muted-foreground underline">
-        View raw database tables
-      </Link>
     </main>
   );
 }
