@@ -6,7 +6,7 @@ import { formatGoal, formatValue, shortDate } from "@/lib/format";
 import { useIssueWrite, useSaveScore, useScorecard } from "@/lib/queries";
 import type { MeasurableStatus, Scorecard } from "@/lib/types";
 
-const STATUS_LABEL: Record<MeasurableStatus, string> = { on_track: "On track", off_track: "Off track", pending: "Pending" };
+export const STATUS_LABEL: Record<MeasurableStatus, string> = { on_track: "On track", off_track: "Off track", pending: "Pending" };
 // Colour is never the only signal: each cell also carries the status as text (title / aria-label).
 const STATUS_CLASS: Record<MeasurableStatus, string> = {
   on_track: "bg-emerald-50 text-emerald-800",

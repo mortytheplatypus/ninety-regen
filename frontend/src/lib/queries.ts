@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { apiGet, apiSend } from "@/lib/api";
 import { useUserId } from "@/lib/session";
-import type { Issue, MeetingState, Me, Member, Rock, Scorecard, Section, TodoList } from "@/lib/types";
+import type { Issue, MeetingState, MeetingSummary, Me, Member, Rock, Scorecard, Section, TodoList } from "@/lib/types";
 
 export function useUsers() {
   return useQuery({ queryKey: ["users"], queryFn: () => apiGet<Member[]>("/users", null) });
@@ -143,15 +143,16 @@ export type MeetingAction =
   | { kind: "start" }
   | { kind: "join"; meetingId: string }
   | { kind: "advance"; meetingId: string; section: Section }
-  | { kind: "end"; meetingId: string };
+  | { kind: "end"; meetingId: string }
+  | { kind: "rate"; meetingId: string; rating: number };
 
-/** Start, join, advance or end the team's meeting. The response (or null after end) goes straight into the
- * meeting query, so the caller's screen doesn't wait for its own socket event. */
+/** Start, join, advance, rate or end the team's meeting. A returned state (or null after end) goes straight into
+ * the meeting query, so the caller's screen doesn't wait for its own socket event. */
 export function useMeetingWrite(teamId: string) {
   const userId = useUserId() ?? null;
   const client = useQueryClient();
   return useMutation({
-    mutationFn: async (action: MeetingAction): Promise<MeetingState | null> => {
+    mutationFn: async (action: MeetingAction): Promise<MeetingState | null | undefined> => {
       switch (action.kind) {
         case "start":
           return apiSend<MeetingState>("POST", `/teams/${teamId}/meetings`, userId);
@@ -162,8 +163,22 @@ export function useMeetingWrite(teamId: string) {
         case "end":
           await apiSend("POST", `/meetings/${action.meetingId}/end`, userId);
           return null;
+        case "rate": // 204; the new ratings arrive over the socket
+          await apiSend("PUT", `/meetings/${action.meetingId}/rating`, userId, { rating: action.rating });
+          return undefined;
       }
     },
-    onSuccess: (state) => client.setQueryData([userId, "/meeting", teamId], state),
+    onSuccess: (state) => {
+      if (state !== undefined) client.setQueryData([userId, "/meeting", teamId], state);
+    },
+  });
+}
+
+export function useMeetingSummary(meetingId: string) {
+  const userId = useUserId();
+  return useQuery({
+    queryKey: [userId, "/summary", meetingId],
+    queryFn: () => apiGet<MeetingSummary>(`/meetings/${meetingId}/summary`, userId ?? null),
+    enabled: Boolean(userId),
   });
 }

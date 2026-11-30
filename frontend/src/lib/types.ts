@@ -129,3 +129,12 @@ export interface MeetingState {
   ratings: { user_id: string; rating: number }[];
   new_todos: { id: string; title: string; owner_name: string }[];
 }
+
+export interface MeetingSummary {
+  scorecard_week: string;
+  measurable_status: Record<string, MeasurableStatus>;
+  issues_solved: string[];
+  todos_created: string[];
+  attendee_ids: string[];
+  rating: number | null;
+}
