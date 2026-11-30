@@ -19,53 +19,70 @@ export function SignIn() {
   const [pending, setPending] = useState(false);
 
   return (
-    <main className="mx-auto w-full max-w-sm space-y-4 p-6">
-      <h1 className="text-xl font-semibold">Sign in</h1>
-      <form
-        className="space-y-3"
-        onSubmit={async (e) => {
-          e.preventDefault();
-          setPending(true);
-          setError(null);
-          try {
-            const { user } = await apiSend<{ user: Member }>("POST", "/auth/login", { email, password });
-            setUserId(user.id);
-            await client.invalidateQueries({ queryKey: [user.id, "/me"] });
-          } catch (err) {
-            setError(err instanceof Error ? err.message : "Couldn't sign in");
-          } finally {
-            setPending(false);
-          }
-        }}
-      >
-        <label className="block space-y-1 text-sm">
-          <span>Email</span>
-          <input type="email" required autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} className={FIELD} />
-        </label>
-        <label className="block space-y-1 text-sm">
-          <span>Password</span>
-          <input
-            type="password"
-            required
-            autoComplete="current-password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            className={FIELD}
-          />
-        </label>
-        {error && (
-          <p role="alert" className="text-sm text-destructive">
-            {error}
-          </p>
-        )}
-        <Button type="submit" className="w-full" disabled={pending}>
-          Sign in
-        </Button>
-      </form>
-      <p className="text-xs text-muted-foreground">
-        Demo: any seeded user (e.g. avery@acme.test, an Admin) with the password <code>ninety</code>. Use a second browser
-        or a private window to be a second user.
-      </p>
+    <main className="grid min-h-screen place-items-center p-6">
+      <div className="w-full max-w-sm space-y-6">
+        <div className="space-y-1 text-center">
+          <p className="text-sm font-semibold text-muted-foreground">Ninety</p>
+          <h1 className="text-2xl font-semibold">Sign in</h1>
+        </div>
+        <form
+          className="space-y-4 rounded-xl border p-6 shadow-sm"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            setPending(true);
+            setError(null);
+            try {
+              const { user } = await apiSend<{ user: Member }>(
+                "POST",
+                "/auth/login",
+                { email, password },
+              );
+              setUserId(user.id);
+              await client.invalidateQueries({ queryKey: [user.id, "/me"] });
+            } catch (err) {
+              setError(err instanceof Error ? err.message : "Couldn't sign in");
+            } finally {
+              setPending(false);
+            }
+          }}
+        >
+          <label className="block space-y-1 text-sm">
+            <span>Email</span>
+            <input
+              type="email"
+              required
+              autoComplete="username"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              className={FIELD}
+            />
+          </label>
+          <label className="block space-y-1 text-sm">
+            <span>Password</span>
+            <input
+              type="password"
+              required
+              autoComplete="current-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              className={FIELD}
+            />
+          </label>
+          {error && (
+            <p role="alert" className="text-sm text-destructive">
+              {error}
+            </p>
+          )}
+          <Button type="submit" className="w-full" disabled={pending}>
+            Sign in
+          </Button>
+        </form>
+        <p className="text-center text-xs text-muted-foreground">
+          Demo: any seeded user (e.g. avery@acme.test, an Admin) with the
+          password <code>ninety</code>. Use a second browser or a private window
+          to be a second user.
+        </p>
+      </div>
     </main>
   );
 }

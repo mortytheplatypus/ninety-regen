@@ -564,48 +564,98 @@ function MeetingSummaryView({
     return item?.name ?? item?.title ?? id;
   };
 
+  const chip: Record<string, string> = {
+    on_track: "bg-emerald-50 text-emerald-800",
+    off_track: "bg-red-50 text-red-800",
+    pending: "bg-muted text-muted-foreground",
+  };
+  const stat = (label: string, value: string | number) => (
+    <div className="rounded-lg border p-4">
+      <p className="text-xs text-muted-foreground">{label}</p>
+      <p className="text-3xl font-semibold tabular-nums">{value}</p>
+    </div>
+  );
+  const empty = (text: string) => (
+    <p className="rounded-lg border border-dashed p-3 text-sm text-muted-foreground">
+      {text}
+    </p>
+  );
+
   return (
-    <section className="space-y-4 rounded-lg border p-4">
-      <h2 className="font-semibold">Meeting summary</h2>
-      <p className="text-sm">
-        Rating: <span className="font-medium">{s.rating ?? "no ratings"}</span>{" "}
-        · Attendees:{" "}
-        {s.attendee_ids.map((id) => nameOf(users.data, id)).join(", ")}
-      </p>
-      <div className="space-y-1">
-        <h3 className="text-sm font-medium">
-          Scorecard, week of {shortDate(s.scorecard_week)}
-        </h3>
-        <ul className="text-sm">
-          {Object.entries(s.measurable_status).map(([id, status]) => (
-            <li key={id}>
-              {nameOf(scorecard.data?.measurables, id)}:{" "}
-              <span className={status === "off_track" ? "text-red-700" : ""}>
-                {STATUS_LABEL[status]}
-              </span>
-            </li>
+    <section className="space-y-6 rounded-lg border p-5">
+      <div>
+        <h2 className="text-lg font-semibold">Meeting summary</h2>
+        <p className="mt-2 flex flex-wrap items-center gap-2 text-sm">
+          <Users className="size-4 text-muted-foreground" aria-hidden />
+          {s.attendee_ids.map((id) => (
+            <span
+              key={id}
+              className="rounded-full bg-muted px-2.5 py-0.5 text-xs"
+            >
+              {nameOf(users.data, id)}
+            </span>
           ))}
-        </ul>
+        </p>
       </div>
-      <div className="space-y-1">
-        <h3 className="text-sm font-medium">
-          Issues solved ({s.issues_solved.length})
-        </h3>
-        <ul className="list-disc pl-5 text-sm">
-          {s.issues_solved.map((id) => (
-            <li key={id}>{nameOf(solved.data, id)}</li>
-          ))}
-        </ul>
+
+      <div className="grid gap-3 sm:grid-cols-3">
+        {stat(
+          "Average rating",
+          s.rating === null ? "—" : `${Number(s.rating.toFixed(1))} / 10`,
+        )}
+        {stat("Issues solved", s.issues_solved.length)}
+        {stat("To-Dos created", s.todos_created.length)}
       </div>
-      <div className="space-y-1">
-        <h3 className="text-sm font-medium">
-          To-Dos created ({s.todos_created.length})
-        </h3>
-        <ul className="list-disc pl-5 text-sm">
-          {s.todos_created.map((id) => (
-            <li key={id}>{nameOf(todos.data?.todos, id)}</li>
-          ))}
-        </ul>
+
+      <div className="grid gap-8 md:grid-cols-3">
+        <div className="space-y-2">
+          <h3 className="text-sm font-semibold">
+            Scorecard · week of {shortDate(s.scorecard_week)}
+          </h3>
+          <ul className="divide-y rounded-lg border text-sm">
+            {Object.entries(s.measurable_status).map(([id, status]) => (
+              <li
+                key={id}
+                className="flex items-center justify-between gap-3 px-3 py-2"
+              >
+                <span>{nameOf(scorecard.data?.measurables, id)}</span>
+                <span
+                  className={`shrink-0 rounded-md px-2 py-0.5 text-xs font-medium ${chip[status]}`}
+                >
+                  {STATUS_LABEL[status]}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+        <div className="space-y-2">
+          <h3 className="text-sm font-semibold">Issues solved</h3>
+          {s.issues_solved.length === 0 ? (
+            empty("No Issues were solved.")
+          ) : (
+            <ul className="divide-y rounded-lg border text-sm">
+              {s.issues_solved.map((id) => (
+                <li key={id} className="px-3 py-2">
+                  {nameOf(solved.data, id)}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+        <div className="space-y-2">
+          <h3 className="text-sm font-semibold">To-Dos created</h3>
+          {s.todos_created.length === 0 ? (
+            empty("No To-Dos were created.")
+          ) : (
+            <ul className="divide-y rounded-lg border text-sm">
+              {s.todos_created.map((id) => (
+                <li key={id} className="px-3 py-2">
+                  {nameOf(todos.data?.todos, id)}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
       </div>
     </section>
   );
