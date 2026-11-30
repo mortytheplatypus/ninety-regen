@@ -112,3 +112,20 @@ export interface Rock {
   progress_percent: number;
   milestones: Milestone[];
 }
+
+export type Section = "scorecard" | "ids" | "conclude";
+
+export interface MeetingState {
+  id: string;
+  team_id: string;
+  facilitator_id: string;
+  started_at: string;
+  section: Section;
+  section_started_at: string;
+  server_now: string;
+  section_seconds: Record<Section, number>;
+  over_time: boolean;
+  attendees: Member[];
+  ratings: { user_id: string; rating: number }[];
+  new_todos: { id: string; title: string; owner_name: string }[];
+}

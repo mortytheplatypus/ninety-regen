@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { apiGet, apiSend } from "@/lib/api";
 import { useUserId } from "@/lib/session";
-import type { Issue, Me, Member, Rock, Scorecard, TodoList } from "@/lib/types";
+import type { Issue, MeetingState, Me, Member, Rock, Scorecard, TodoList } from "@/lib/types";
 
 export function useUsers() {
   return useQuery({ queryKey: ["users"], queryFn: () => apiGet<Member[]>("/users", null) });
@@ -126,5 +126,15 @@ export function useTodoWrite(teamId: string) {
       return apiSend(action.done ? "POST" : "DELETE", `/todos/${action.todoId}/done`, userId);
     },
     onSettled: () => client.invalidateQueries({ queryKey: [userId, "/todos", teamId] }),
+  });
+}
+
+/** The team's active meeting, or null. Kept live by useTeamSocket, which writes into this same query. */
+export function useActiveMeeting(teamId: string) {
+  const userId = useUserId();
+  return useQuery({
+    queryKey: [userId, "/meeting", teamId],
+    queryFn: () => apiGet<MeetingState | null>(`/teams/${teamId}/meetings/active`, userId ?? null),
+    enabled: Boolean(userId),
   });
 }

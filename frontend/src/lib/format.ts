@@ -1,4 +1,4 @@
-import type { Goal } from "@/lib/types";
+import type { Goal, Section } from "@/lib/types";
 
 /** "2026-11-02" (a calendar date) -> "Nov 2". Built in UTC so no time zone can shift the day. */
 export function shortDate(isoDate: string): string {
@@ -34,3 +34,5 @@ export function companyDate(isoTimestamp: string): string {
   // shortcut: company time zone hard-coded (backend COMPANY_TZ); serve it from the API if it ever varies.
   return new Date(isoTimestamp).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "America/Chicago" });
 }
+
+export const SECTION_LABEL: Record<Section, string> = { scorecard: "Scorecard", ids: "IDS", conclude: "Conclude" };

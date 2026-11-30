@@ -4,8 +4,11 @@ import { useParams, useRouter } from "next/navigation";
 import { useEffect } from "react";
 
 import { AppHeader } from "@/components/app-header";
-import { useMe } from "@/lib/queries";
+import { SECTION_LABEL } from "@/lib/format";
+import { useActiveMeeting, useMe } from "@/lib/queries";
+import { useTeamSocket } from "@/lib/realtime";
 import { useUserId } from "@/lib/session";
+import type { TeamRef } from "@/lib/types";
 
 import { IssuesSection } from "./issues-section";
 import { RocksSection } from "./rocks-section";
@@ -33,17 +36,32 @@ export function TeamPage() {
       <AppHeader teamId={team?.id} />
       <main className="mx-auto w-full max-w-7xl space-y-6 p-4 md:p-6">
         {team ? (
-          <>
-            <h1 className="text-xl font-semibold">{team.name}</h1>
-            <ScorecardSection teamId={team.id} canEdit={canEdit} />
-            <IssuesSection teamId={team.id} canEdit={canEdit} />
-            <TodosSection teamId={team.id} canEdit={canEdit} />
-            <RocksSection teamId={team.id} />
-          </>
+          <TeamContent team={team} canEdit={canEdit} />
         ) : (
           <p className="text-destructive">You don&apos;t have access to this team. Pick one of your teams above.</p>
         )}
       </main>
+    </>
+  );
+}
+
+function TeamContent({ team, canEdit }: { team: TeamRef; canEdit: boolean }) {
+  useTeamSocket(team.id); // live: other people's changes refetch the sections below
+  const meeting = useActiveMeeting(team.id);
+  return (
+    <>
+      <div className="flex flex-wrap items-baseline gap-3">
+        <h1 className="text-xl font-semibold">{team.name}</h1>
+        {meeting.data && (
+          <p role="status" className="rounded-md bg-emerald-50 px-2 py-0.5 text-sm text-emerald-800">
+            Level 10 Meeting in progress · {SECTION_LABEL[meeting.data.section]}
+          </p>
+        )}
+      </div>
+      <ScorecardSection teamId={team.id} canEdit={canEdit} />
+      <IssuesSection teamId={team.id} canEdit={canEdit} />
+      <TodosSection teamId={team.id} canEdit={canEdit} />
+      <RocksSection teamId={team.id} />
     </>
   );
 }
