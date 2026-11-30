@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { apiGet, apiSend } from "@/lib/api";
 import { useUserId } from "@/lib/session";
-import type { Issue, MeetingState, Me, Member, Rock, Scorecard, TodoList } from "@/lib/types";
+import type { Issue, MeetingState, Me, Member, Rock, Scorecard, Section, TodoList } from "@/lib/types";
 
 export function useUsers() {
   return useQuery({ queryKey: ["users"], queryFn: () => apiGet<Member[]>("/users", null) });
@@ -136,5 +136,34 @@ export function useActiveMeeting(teamId: string) {
     queryKey: [userId, "/meeting", teamId],
     queryFn: () => apiGet<MeetingState | null>(`/teams/${teamId}/meetings/active`, userId ?? null),
     enabled: Boolean(userId),
+  });
+}
+
+export type MeetingAction =
+  | { kind: "start" }
+  | { kind: "join"; meetingId: string }
+  | { kind: "advance"; meetingId: string; section: Section }
+  | { kind: "end"; meetingId: string };
+
+/** Start, join, advance or end the team's meeting. The response (or null after end) goes straight into the
+ * meeting query, so the caller's screen doesn't wait for its own socket event. */
+export function useMeetingWrite(teamId: string) {
+  const userId = useUserId() ?? null;
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async (action: MeetingAction): Promise<MeetingState | null> => {
+      switch (action.kind) {
+        case "start":
+          return apiSend<MeetingState>("POST", `/teams/${teamId}/meetings`, userId);
+        case "join":
+          return apiSend<MeetingState>("POST", `/meetings/${action.meetingId}/join`, userId);
+        case "advance":
+          return apiSend<MeetingState>("POST", `/meetings/${action.meetingId}/advance`, userId, { section: action.section });
+        case "end":
+          await apiSend("POST", `/meetings/${action.meetingId}/end`, userId);
+          return null;
+      }
+    },
+    onSuccess: (state) => client.setQueryData([userId, "/meeting", teamId], state),
   });
 }

@@ -28,7 +28,13 @@ export async function apiGet<T>(path: string, userId: string | null): Promise<T>
   return (await request("GET", path, userId)).json();
 }
 
-/** PUT/POST/PATCH/DELETE /api{path} as `userId`, for endpoints that answer 204. */
-export async function apiSend(method: "PUT" | "POST" | "PATCH" | "DELETE", path: string, userId: string | null, body?: unknown) {
-  await request(method, path, userId, body);
+/** PUT/POST/PATCH/DELETE /api{path} as `userId`. Returns the parsed body, or undefined for 204. */
+export async function apiSend<T = void>(
+  method: "PUT" | "POST" | "PATCH" | "DELETE",
+  path: string,
+  userId: string | null,
+  body?: unknown,
+): Promise<T> {
+  const res = await request(method, path, userId, body);
+  return res.status === 204 ? (undefined as T) : res.json();
 }

@@ -1,21 +1,26 @@
 "use client";
 
+import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect } from "react";
 
 import { AppHeader } from "@/components/app-header";
+import { Button } from "@/components/ui/button";
 import { SECTION_LABEL } from "@/lib/format";
-import { useActiveMeeting, useMe } from "@/lib/queries";
+import { useActiveMeeting, useMe, useMeetingWrite } from "@/lib/queries";
 import { useTeamSocket } from "@/lib/realtime";
 import { useUserId } from "@/lib/session";
-import type { TeamRef } from "@/lib/types";
+import type { Me, TeamRef } from "@/lib/types";
 
 import { IssuesSection } from "./issues-section";
 import { RocksSection } from "./rocks-section";
 import { ScorecardSection } from "./scorecard-section";
 import { TodosSection } from "./todos-section";
 
-export function TeamPage() {
+type ShellContext = { team: TeamRef; me: Me; canEdit: boolean };
+
+/** Signed-in, team-scoped page frame shared by the Team and Meeting pages. */
+export function TeamShell({ children }: { children: (ctx: ShellContext) => React.ReactNode }) {
   const { teamId } = useParams<{ teamId: string }>();
   const userId = useUserId();
   const me = useMe();
@@ -36,7 +41,7 @@ export function TeamPage() {
       <AppHeader teamId={team?.id} />
       <main className="mx-auto w-full max-w-7xl space-y-6 p-4 md:p-6">
         {team ? (
-          <TeamContent team={team} canEdit={canEdit} />
+          children({ team, me: me.data, canEdit })
         ) : (
           <p className="text-destructive">You don&apos;t have access to this team. Pick one of your teams above.</p>
         )}
@@ -45,23 +50,53 @@ export function TeamPage() {
   );
 }
 
+export function TeamPage() {
+  return <TeamShell>{({ team, canEdit }) => <TeamContent team={team} canEdit={canEdit} />}</TeamShell>;
+}
+
 function TeamContent({ team, canEdit }: { team: TeamRef; canEdit: boolean }) {
   useTeamSocket(team.id); // live: other people's changes refetch the sections below
-  const meeting = useActiveMeeting(team.id);
   return (
     <>
-      <div className="flex flex-wrap items-baseline gap-3">
+      <div className="flex flex-wrap items-center gap-3">
         <h1 className="text-xl font-semibold">{team.name}</h1>
-        {meeting.data && (
-          <p role="status" className="rounded-md bg-emerald-50 px-2 py-0.5 text-sm text-emerald-800">
-            Level 10 Meeting in progress · {SECTION_LABEL[meeting.data.section]}
-          </p>
-        )}
+        <MeetingBanner teamId={team.id} canEdit={canEdit} />
       </div>
       <ScorecardSection teamId={team.id} canEdit={canEdit} />
       <IssuesSection teamId={team.id} canEdit={canEdit} />
       <TodosSection teamId={team.id} canEdit={canEdit} />
       <RocksSection teamId={team.id} />
+    </>
+  );
+}
+
+function MeetingBanner({ teamId, canEdit }: { teamId: string; canEdit: boolean }) {
+  const meeting = useActiveMeeting(teamId);
+  const write = useMeetingWrite(teamId);
+  const router = useRouter();
+  const meetingPath = `/teams/${teamId}/meeting`;
+
+  if (meeting.data) {
+    return (
+      <p role="status" className="flex items-center gap-2 rounded-md bg-emerald-50 px-2 py-0.5 text-sm text-emerald-800">
+        Level 10 Meeting in progress · {SECTION_LABEL[meeting.data.section]}
+        <Link href={meetingPath} className="font-medium underline underline-offset-2">
+          Join
+        </Link>
+      </p>
+    );
+  }
+  if (!canEdit || meeting.isPending) return null;
+  return (
+    <>
+      <Button size="sm" disabled={write.isPending} onClick={() => write.mutate({ kind: "start" }, { onSuccess: () => router.push(meetingPath) })}>
+        Start Level 10 Meeting
+      </Button>
+      {write.isError && (
+        <p role="alert" className="text-sm text-destructive">
+          Couldn&apos;t start the meeting: {write.error.message}
+        </p>
+      )}
     </>
   );
 }
