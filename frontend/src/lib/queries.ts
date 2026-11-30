@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 
 import { apiGet } from "@/lib/api";
 import { useUserId } from "@/lib/session";
-import type { Me, Member } from "@/lib/types";
+import type { Me, Member, Scorecard } from "@/lib/types";
 
 export function useUsers() {
   return useQuery({ queryKey: ["users"], queryFn: () => apiGet<Member[]>("/users", null) });
@@ -18,5 +18,14 @@ export function useMe() {
     queryFn: () => apiGet<Me>("/me", userId ?? null),
     enabled: Boolean(userId),
     retry: false,
+  });
+}
+
+export function useScorecard(teamId: string) {
+  const userId = useUserId();
+  return useQuery({
+    queryKey: [userId, "/scorecard", teamId],
+    queryFn: () => apiGet<Scorecard>(`/teams/${teamId}/scorecard`, userId ?? null),
+    enabled: Boolean(userId),
   });
 }

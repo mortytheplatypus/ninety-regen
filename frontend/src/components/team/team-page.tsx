@@ -7,6 +7,8 @@ import { AppHeader } from "@/components/app-header";
 import { useMe } from "@/lib/queries";
 import { useUserId } from "@/lib/session";
 
+import { ScorecardSection } from "./scorecard-section";
+
 export function TeamPage() {
   const { teamId } = useParams<{ teamId: string }>();
   const userId = useUserId();
@@ -26,7 +28,10 @@ export function TeamPage() {
       <AppHeader teamId={team?.id} />
       <main className="mx-auto w-full max-w-7xl space-y-6 p-4 md:p-6">
         {team ? (
-          <h1 className="text-xl font-semibold">{team.name}</h1>
+          <>
+            <h1 className="text-xl font-semibold">{team.name}</h1>
+            <ScorecardSection teamId={team.id} />
+          </>
         ) : (
           <p className="text-destructive">You don&apos;t have access to this team. Pick one of your teams above.</p>
         )}
