@@ -8,6 +8,7 @@ import { useMe } from "@/lib/queries";
 import { useUserId } from "@/lib/session";
 
 import { IssuesSection } from "./issues-section";
+import { RocksSection } from "./rocks-section";
 import { ScorecardSection } from "./scorecard-section";
 import { TodosSection } from "./todos-section";
 
@@ -35,6 +36,7 @@ export function TeamPage() {
             <ScorecardSection teamId={team.id} />
             <IssuesSection teamId={team.id} />
             <TodosSection teamId={team.id} />
+            <RocksSection teamId={team.id} />
           </>
         ) : (
           <p className="text-destructive">You don&apos;t have access to this team. Pick one of your teams above.</p>

@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 
 import { apiGet } from "@/lib/api";
 import { useUserId } from "@/lib/session";
-import type { Issue, Me, Member, Scorecard, TodoList } from "@/lib/types";
+import type { Issue, Me, Member, Rock, Scorecard, TodoList } from "@/lib/types";
 
 export function useUsers() {
   return useQuery({ queryKey: ["users"], queryFn: () => apiGet<Member[]>("/users", null) });
@@ -44,6 +44,15 @@ export function useTodos(teamId: string) {
   return useQuery({
     queryKey: [userId, "/todos", teamId],
     queryFn: () => apiGet<TodoList>(`/teams/${teamId}/todos`, userId ?? null),
+    enabled: Boolean(userId),
+  });
+}
+
+export function useRocks(teamId: string) {
+  const userId = useUserId();
+  return useQuery({
+    queryKey: [userId, "/rocks", teamId],
+    queryFn: () => apiGet<Rock[]>(`/teams/${teamId}/rocks`, userId ?? null),
     enabled: Boolean(userId),
   });
 }

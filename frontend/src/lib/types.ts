@@ -91,3 +91,24 @@ export interface TodoList {
   completion_week: string;
   completion: Completion | null;
 }
+
+export type RockStatus = "on_track" | "off_track" | "complete";
+
+export interface Milestone {
+  id: string;
+  title: string;
+  due_date: string;
+  done: boolean;
+  past_due: boolean;
+}
+
+export interface Rock {
+  id: string;
+  title: string;
+  owner_id: string;
+  owner_name: string;
+  quarter: string;
+  status: RockStatus;
+  progress_percent: number;
+  milestones: Milestone[];
+}
