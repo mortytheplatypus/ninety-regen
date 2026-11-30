@@ -9,6 +9,7 @@ from app.api.schemas import AdvanceIn, MeetingState, MeetingSummary, RatingIn
 from app.core.clock import clock
 from app.db import get_conn
 from app.deps import check_team_access, get_current_user, meeting_reader, team_reader, team_writer
+from app.realtime import publish
 from app.report import summary_json
 from app.repo import load_team
 from app.rules.constants import CONCLUDE, SCORECARD, SECTION_MINUTES
@@ -36,6 +37,19 @@ async def meeting_state(conn, meeting_id: str) -> dict:
     }
 
 
+async def active_state(conn, team_id: str) -> dict | None:
+    """The team's active meeting as JSON-ready state, or None."""
+    meeting_id = await conn.fetchval("SELECT id FROM meetings WHERE team_id = $1 AND ended_at IS NULL", team_id)
+    return MeetingState(**await meeting_state(conn, meeting_id)).model_dump(mode="json") if meeting_id else None
+
+
+async def publish_meeting(conn, team_id: str, **extra) -> dict | None:
+    """Push the team's current meeting state to every open socket. Returns that state."""
+    state = await active_state(conn, team_id)
+    await publish(team_id, {"type": "meeting", "state": state, **extra})
+    return state
+
+
 def _require_active(meeting: dict) -> None:
     if meeting["ended_at"] is not None:
         raise HTTPException(409, "meeting has ended")
@@ -58,14 +72,13 @@ async def start(team_id: str, user=Depends(team_writer), conn=Depends(get_conn))
             await conn.execute("INSERT INTO meeting_attendees VALUES ($1, $2)", meeting_id, user["id"])
     except asyncpg.UniqueViolationError:  # uq_one_active_meeting
         raise HTTPException(409, "this team already has an active meeting")
-    return await meeting_state(conn, meeting_id)
+    return await publish_meeting(conn, team_id)
 
 
 @router.get("/teams/{team_id}/meetings/active", response_model=MeetingState | None,
             summary="The team's active meeting, or null")
 async def active(team_id: str, user=Depends(team_reader), conn=Depends(get_conn)):
-    meeting_id = await conn.fetchval("SELECT id FROM meetings WHERE team_id = $1 AND ended_at IS NULL", team_id)
-    return await meeting_state(conn, meeting_id) if meeting_id else None
+    return await active_state(conn, team_id)
 
 
 @router.post("/meetings/{meeting_id}/join", response_model=MeetingState,
@@ -73,7 +86,7 @@ async def active(team_id: str, user=Depends(team_reader), conn=Depends(get_conn)
 async def join(meeting=Depends(meeting_reader), user=Depends(get_current_user), conn=Depends(get_conn)):
     _require_active(meeting)
     await conn.execute("INSERT INTO meeting_attendees VALUES ($1, $2) ON CONFLICT DO NOTHING", meeting["id"], user["id"])
-    return await meeting_state(conn, meeting["id"])
+    return await publish_meeting(conn, meeting["team_id"])
 
 
 @router.post("/meetings/{meeting_id}/advance", response_model=MeetingState,
@@ -85,7 +98,7 @@ async def advance(body: AdvanceIn, meeting=Depends(meeting_reader), user=Depends
     if body.section != meeting["current_section"]:  # re-selecting the current section keeps its timer
         await conn.execute("UPDATE meetings SET current_section = $2, section_started_at = $3 WHERE id = $1",
                            meeting["id"], body.section, clock.now())
-    return await meeting_state(conn, meeting["id"])
+    return await publish_meeting(conn, meeting["team_id"])
 
 
 @router.put("/meetings/{meeting_id}/rating", status_code=204, response_class=Response,
@@ -101,6 +114,7 @@ async def rate(body: RatingIn, meeting=Depends(meeting_reader), user=Depends(get
     await conn.execute("INSERT INTO meeting_ratings VALUES ($1, $2, $3) "
                        "ON CONFLICT (meeting_id, user_id) DO UPDATE SET rating = EXCLUDED.rating",
                        meeting["id"], user["id"], body.rating)
+    await publish_meeting(conn, meeting["team_id"])
 
 
 @router.post("/meetings/{meeting_id}/end", response_model=MeetingSummary,
@@ -116,6 +130,8 @@ async def end(meeting=Depends(meeting_reader), user=Depends(get_current_user), c
         summary = summary_json(next(m for m in data["meetings"] if m["id"] == meeting["id"]), data)
         # Stored, not recomputed later: later score edits or solves must not change a past summary.
         await conn.execute("UPDATE meetings SET summary = $2::jsonb WHERE id = $1", meeting["id"], json.dumps(summary))
+    # state is now null; ended_meeting_id tells attendees which summary to show
+    await publish_meeting(conn, meeting["team_id"], ended_meeting_id=meeting["id"])
     return summary
 
 

@@ -8,6 +8,7 @@ from app.api.schemas import Created, ScoreIn
 from app.core.clock import clock
 from app.db import get_conn
 from app.deps import team_writer
+from app.realtime import publish_changed
 from app.repo import goal_from_row
 from app.rules.business import measurable_status
 from app.rules.constants import OFF_TRACK
@@ -34,6 +35,7 @@ async def put_score(team_id: str, measurable_id: str, week: date, body: ScoreIn,
         "INSERT INTO measurable_scores VALUES ($1, $2, $3) "
         "ON CONFLICT (measurable_id, week_start) DO UPDATE SET value = EXCLUDED.value",
         measurable_id, week, body.value)
+    await publish_changed(team_id, "scorecard")
 
 
 @router.delete(SCORE_PATH, status_code=204, response_class=Response, summary="Clear a week's score")
@@ -42,6 +44,7 @@ async def delete_score(team_id: str, measurable_id: str, week: date,
     await _check_cell(conn, team_id, measurable_id, week)
     # value is NOT NULL, so clearing a score means deleting its row
     await conn.execute("DELETE FROM measurable_scores WHERE measurable_id = $1 AND week_start = $2", measurable_id, week)
+    await publish_changed(team_id, "scorecard")
 
 
 @router.post("/teams/{team_id}/measurables/{measurable_id}/weeks/{week}/issue", response_model=Created,
@@ -71,6 +74,7 @@ async def make_issue(team_id: str, measurable_id: str, week: date, response: Res
             "WHERE solved_at IS NULL AND source_measurable_id IS NOT NULL DO NOTHING RETURNING id",
             str(uuid4()), team_id, title, user["id"], clock.now(), measurable_id, week)
         if new_id:
+            await publish_changed(team_id, "scorecard", "issues")
             return {"id": new_id}
         existing = await conn.fetchval(
             "SELECT id FROM issues WHERE source_measurable_id = $1 AND source_week_start = $2 AND solved_at IS NULL",

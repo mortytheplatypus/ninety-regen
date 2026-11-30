@@ -64,6 +64,7 @@ async def reset_test_db(conn):
 
 
 async def _run_on(dsn, fn):
+    """Run fn(conn) on a fresh connection to dsn."""
     c = await asyncpg.connect(dsn)
     try:
         await fn(c)
