@@ -55,6 +55,16 @@ export interface IssueSource {
   week_start: string;
 }
 
+export interface RockSource {
+  rock_id: string;
+  rock_title: string;
+}
+
+export interface TodoSource {
+  todo_id: string;
+  todo_title: string;
+}
+
 export interface Issue {
   id: string;
   title: string;
@@ -65,6 +75,8 @@ export interface Issue {
   solved_at: string | null;
   resolution_note: string | null;
   source: IssueSource | null;
+  source_rock: RockSource | null;
+  source_todo: TodoSource | null;
 }
 
 export interface Todo {

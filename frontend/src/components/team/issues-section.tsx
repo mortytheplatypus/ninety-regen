@@ -201,6 +201,8 @@ function IssueRow({
             {issue.owner_name}
             {issue.source &&
               ` · from ${issue.source.measurable_name}, week of ${shortDate(issue.source.week_start)}`}
+            {issue.source_rock && ` · from Rock: ${issue.source_rock.rock_title}`}
+            {issue.source_todo && ` · from To-Do: ${issue.source_todo.todo_title}`}
             {issue.solved_at && ` · solved ${companyDate(issue.solved_at)}`}
           </div>
           {issue.resolution_note && (

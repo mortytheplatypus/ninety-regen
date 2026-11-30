@@ -115,7 +115,7 @@ function TeamContent({ team, canEdit }: { team: TeamRef; canEdit: boolean }) {
             {t.id === "todos" && (
               <TodosSection teamId={team.id} canEdit={canEdit} />
             )}
-            {t.id === "rocks" && <RocksSection teamId={team.id} />}
+            {t.id === "rocks" && <RocksSection teamId={team.id} canEdit={canEdit} />}
           </div>
         ))}
       </div>

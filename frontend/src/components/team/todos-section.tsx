@@ -1,19 +1,44 @@
 "use client";
 
-import { ListChecks } from "lucide-react";
+import { ListChecks, Plus } from "lucide-react";
+import { useState } from "react";
+
+import { Button } from "@/components/ui/button";
 
 import { companyDate, shortDate } from "@/lib/format";
-import { useTodos, useTodoWrite } from "@/lib/queries";
+import { useIssueWrite, useTodos, useTodoWrite } from "@/lib/queries";
 import type { Todo, TodoList } from "@/lib/types";
 
+import { MakeIssueDialog } from "./make-issue-dialog";
 import { SectionCard } from "./section-card";
 
 export function TodosSection({ teamId, canEdit }: { teamId: string; canEdit: boolean }) {
   const query = useTodos(teamId);
   const write = useTodoWrite(teamId);
+  const makeIssue = useIssueWrite(teamId);
+  const [target, setTarget] = useState<Todo | null>(null);
   const toggling = write.isPending && write.variables.kind === "done" ? write.variables : undefined;
   return (
     <SectionCard tone="todos" icon={ListChecks} title="To-Dos" aside={query.data && <CompletionNote data={query.data} />}>
+      <MakeIssueDialog
+        defaultTitle={target && `To-Do not done: ${target.title}`}
+        description="Why isn't it done? Name the problem; you can make several Issues from one To-Do."
+        onClose={() => setTarget(null)}
+        onCreate={(title) => {
+          if (target) makeIssue.mutate({ kind: "fromTodo", todoId: target.id, title });
+          setTarget(null);
+        }}
+      />
+      {makeIssue.isSuccess && (
+        <p role="status" className="text-sm text-emerald-700">
+          Issue added. Find it in the Issues tab.
+        </p>
+      )}
+      {makeIssue.isError && (
+        <p role="alert" className="text-sm text-destructive">
+          Couldn&apos;t make the Issue: {makeIssue.error.message}
+        </p>
+      )}
       {query.isPending && <p className="text-sm">Loading…</p>}
       {query.isError && <p className="text-sm text-destructive">Couldn&apos;t load To-Dos: {query.error.message}</p>}
       {query.data?.todos.length === 0 && <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">No To-Dos.</p>}
@@ -25,6 +50,7 @@ export function TodosSection({ teamId, canEdit }: { teamId: string; canEdit: boo
               todo={todo}
               canEdit={canEdit}
               pending={toggling?.todoId === todo.id ? toggling.done : undefined}
+              onMakeIssue={canEdit && !todo.done_at ? () => setTarget(todo) : undefined}
               onToggle={(done) => write.mutate({ kind: "done", todoId: todo.id, done })}
             />
           ))}
@@ -58,11 +84,13 @@ function TodoRow({
   canEdit,
   pending,
   onToggle,
+  onMakeIssue,
 }: {
   todo: Todo;
   canEdit: boolean;
   pending?: boolean; // the done state being saved, shown until the list reloads
   onToggle: (done: boolean) => void;
+  onMakeIssue?: () => void; // only for a To-Do that isn't done
 }) {
   return (
     <li className={`flex items-start justify-between gap-3 rounded-lg border px-3 py-2 text-sm ${todo.overdue && !todo.done_at ? "border-red-200 bg-red-50/50" : ""}`}>
@@ -83,7 +111,7 @@ function TodoRow({
           {todo.source_issue_title && ` · from Issue: ${todo.source_issue_title}`}
         </div>
       </div>
-      <div className="shrink-0 text-right text-xs whitespace-nowrap">
+      <div className="flex shrink-0 flex-col items-end gap-1 text-right text-xs whitespace-nowrap">
         {todo.done_at ? (
           <span className="rounded-md bg-muted px-2 py-0.5 text-muted-foreground">Done {companyDate(todo.done_at)}</span>
         ) : (
@@ -91,6 +119,11 @@ function TodoRow({
             {todo.overdue ? "Overdue · " : "Due "}
             {shortDate(todo.due_date)}
           </span>
+        )}
+        {onMakeIssue && (
+          <Button size="xs" variant="outline" onClick={onMakeIssue} aria-label={`Make an Issue from ${todo.title}`}>
+            <Plus /> Issue
+          </Button>
         )}
       </div>
     </li>

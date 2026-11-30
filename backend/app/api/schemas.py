@@ -72,6 +72,16 @@ class IssueSource(BaseModel):
     week_start: date
 
 
+class RockSource(BaseModel):
+    rock_id: str
+    rock_title: str
+
+
+class TodoSource(BaseModel):
+    todo_id: str
+    todo_title: str
+
+
 class Issue(BaseModel):
     id: str
     title: str
@@ -82,6 +92,8 @@ class Issue(BaseModel):
     solved_at: datetime | None
     resolution_note: str | None
     source: IssueSource | None
+    source_rock: RockSource | None
+    source_todo: TodoSource | None
 
 
 class Todo(BaseModel):

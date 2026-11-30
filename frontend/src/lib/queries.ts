@@ -73,6 +73,8 @@ export type IssueAction =
   | { kind: "create"; title: string; priority: number | null }
   | { kind: "priority"; issueId: string; priority: number | null }
   | { kind: "solve"; issueId: string; note: string }
+  | { kind: "fromRock"; rockId: string; title?: string }
+  | { kind: "fromTodo"; todoId: string; title?: string }
   | { kind: "fromCell"; measurableId: string; week: string; title?: string }; // title: omit for the server's default
 
 /** Create an Issue (directly or from an off-track Scorecard cell), set its priority, or solve it. Refetches Issues and the Scorecard (its open-Issue links). */
@@ -95,6 +97,10 @@ export function useIssueWrite(teamId: string) {
           return apiSend("POST", `/issues/${action.issueId}/solve`, {
             note: action.note,
           });
+        case "fromRock": // an off-track Rock can have several smaller Issues
+          return apiSend("POST", `/teams/${teamId}/rocks/${action.rockId}/issues`, action.title ? { title: action.title } : undefined);
+        case "fromTodo": // a To-Do that isn't done
+          return apiSend("POST", `/todos/${action.todoId}/issues`, action.title ? { title: action.title } : undefined);
         case "fromCell": // Make it an Issue: the server returns the cell's unsolved Issue if it already has one
           return apiSend(
             "POST",

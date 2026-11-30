@@ -39,10 +39,17 @@ async def load_team(conn, team_id: str) -> dict:
         "JOIN rocks r ON r.id = ms.rock_id WHERE r.team_id = $1 ORDER BY ms.id", team_id)]
 
     issues = []
-    for r in await conn.fetch("SELECT * FROM issues WHERE team_id = $1 ORDER BY id", team_id):
+    for r in await conn.fetch(
+            "SELECT i.*, k.title AS source_rock_title, t.title AS source_todo_title FROM issues i "
+            "LEFT JOIN rocks k ON k.id = i.source_rock_id LEFT JOIN todos t ON t.id = i.source_todo_id "
+            "WHERE i.team_id = $1 ORDER BY i.id", team_id):
         issue = {k: r[k] for k in ("id", "team_id", "title", "owner_id", "priority", "created_at",
                                    "solved_at", "resolution_note")}
         issue["source"] = _source(r)
+        issue["source_rock"] = ({"rock_id": r["source_rock_id"], "rock_title": r["source_rock_title"]}
+                                if r["source_rock_id"] else None)
+        issue["source_todo"] = ({"todo_id": r["source_todo_id"], "todo_title": r["source_todo_title"]}
+                                if r["source_todo_id"] else None)
         issues.append(issue)
 
     todos = [dict(r) for r in await conn.fetch(

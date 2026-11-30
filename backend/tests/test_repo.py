@@ -35,7 +35,8 @@ async def test_load_team_matches_seed(conn, seed, team_id):
     assert norm(got["score_map"]) == norm({k: v for k, v in seed["score_map"].items() if k[0] in measurable_ids})
     assert by_id(got["rocks"]) == by_id(team("rocks"))
     assert by_id(got["milestones"]) == by_id([m for m in seed["milestones"] if m["rock_id"] in rock_ids])
-    assert by_id(got["issues"]) == by_id(team("issues"))
+    # the seed has no Rock- or To-Do-sourced Issues; load_team always carries those two keys
+    assert by_id(got["issues"]) == by_id([{**i, "source_rock": None, "source_todo": None} for i in team("issues")])
     assert by_id(got["todos"]) == by_id(team("todos"))
     assert by_id(got["meetings"]) == by_id(team("meetings"))
     assert got["measurables"], "every team has measurables"

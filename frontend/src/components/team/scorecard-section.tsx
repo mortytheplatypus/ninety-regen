@@ -1,12 +1,12 @@
 "use client";
 
-import { Dialog } from "@base-ui/react/dialog";
 import { useEffect, useRef, useState } from "react";
 
-import { Button } from "@/components/ui/button";
 import { formatGoal, formatValue, shortDate } from "@/lib/format";
 import { useIssueWrite, useSaveScore, useScorecard } from "@/lib/queries";
 import type { Goal, MeasurableStatus, Scorecard } from "@/lib/types";
+
+import { MakeIssueDialog } from "./make-issue-dialog";
 
 export const STATUS_LABEL: Record<MeasurableStatus, string> = { on_track: "On track", off_track: "Off track", pending: "Pending" };
 // Colour is never the only signal: each cell also carries the status as text (title / aria-label).
@@ -81,7 +81,7 @@ function ScorecardTable({
   return (
     <div ref={scroller} className="overflow-x-auto">
       <MakeIssueDialog
-        target={issueFor}
+        defaultTitle={issueFor && `${issueFor.name} – week of ${shortDate(issueFor.week)}, ${issueFor.week.slice(0, 4)}`}
         onClose={() => setIssueFor(null)}
         onCreate={(title) => {
           if (issueFor) onMakeIssue(issueFor.measurableId, issueFor.week, title);
@@ -237,60 +237,5 @@ function EditableScore({
       }}
       onBlur={(e) => commit(e.currentTarget.value)}
     />
-  );
-}
-
-/** "Make it an Issue": the default title is filled in and can be edited before the Issue is created. */
-function MakeIssueDialog({
-  target,
-  onClose,
-  onCreate,
-}: {
-  target: (Cell & { name: string }) | null;
-  onClose: () => void;
-  onCreate: (title: string | undefined) => void;
-}) {
-  const defaultTitle = target ? `${target.name} – week of ${shortDate(target.week)}, ${target.week.slice(0, 4)}` : "";
-  return (
-    <Dialog.Root open={target !== null} onOpenChange={(open) => !open && onClose()}>
-      <Dialog.Portal>
-        <Dialog.Backdrop className="fixed inset-0 bg-black/40" />
-        <Dialog.Viewport className="fixed inset-0 grid place-items-center p-4">
-          <Dialog.Popup className="w-full max-w-md space-y-4 rounded-xl border bg-background p-5 shadow-lg">
-            {/* Remounted per cell, so the field always starts from that cell's default title. */}
-            <form
-              key={target ? `${target.measurableId}-${target.week}` : "closed"}
-              className="space-y-4"
-              onSubmit={(e) => {
-                e.preventDefault();
-                const title = new FormData(e.currentTarget).get("title")?.toString().trim() ?? "";
-                // Unchanged or blank: leave it to the server's default.
-                onCreate(title && title !== defaultTitle ? title : undefined);
-              }}
-            >
-              <div className="space-y-1">
-                <Dialog.Title className="text-base font-semibold">Make it an Issue</Dialog.Title>
-                <Dialog.Description className="text-sm text-muted-foreground">
-                  Edit the title if you like; it starts with the default.
-                </Dialog.Description>
-              </div>
-              <input
-                name="title"
-                autoFocus
-                required
-                maxLength={200}
-                defaultValue={defaultTitle}
-                aria-label="Issue title"
-                className="w-full rounded-md border bg-background px-3 py-2 text-sm"
-              />
-              <div className="flex justify-end gap-2">
-                <Dialog.Close render={<Button type="button" variant="outline" />}>Cancel</Dialog.Close>
-                <Button type="submit">Create Issue</Button>
-              </div>
-            </form>
-          </Dialog.Popup>
-        </Dialog.Viewport>
-      </Dialog.Portal>
-    </Dialog.Root>
   );
 }

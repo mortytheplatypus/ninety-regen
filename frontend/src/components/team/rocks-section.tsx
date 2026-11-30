@@ -1,11 +1,15 @@
 "use client";
 
-import { Mountain } from "lucide-react";
+import { Mountain, Plus } from "lucide-react";
+import { useState } from "react";
+
+import { Button } from "@/components/ui/button";
 
 import { shortDate } from "@/lib/format";
-import { useRocks } from "@/lib/queries";
+import { useIssueWrite, useRocks } from "@/lib/queries";
 import type { Rock, RockStatus } from "@/lib/types";
 
+import { MakeIssueDialog } from "./make-issue-dialog";
 import { SectionCard } from "./section-card";
 
 const STATUS_LABEL: Record<RockStatus, string> = { on_track: "On track", off_track: "Off track", complete: "Complete" };
@@ -16,8 +20,10 @@ const STATUS_CLASS: Record<RockStatus, string> = {
   complete: "bg-muted text-foreground/70",
 };
 
-export function RocksSection({ teamId }: { teamId: string }) {
+export function RocksSection({ teamId, canEdit }: { teamId: string; canEdit: boolean }) {
   const query = useRocks(teamId);
+  const makeIssue = useIssueWrite(teamId);
+  const [target, setTarget] = useState<Rock | null>(null);
   return (
     <SectionCard
       tone="rocks"
@@ -25,13 +31,32 @@ export function RocksSection({ teamId }: { teamId: string }) {
       title="Rocks"
       aside={query.data?.[0] && <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-medium text-amber-900">{query.data[0].quarter}</span>}
     >
+      <MakeIssueDialog
+        defaultTitle={target && `${target.title} – off track`}
+        description="Create several smaller Issues to get this Rock back on track; name the specific problem."
+        onClose={() => setTarget(null)}
+        onCreate={(title) => {
+          if (target) makeIssue.mutate({ kind: "fromRock", rockId: target.id, title });
+          setTarget(null);
+        }}
+      />
+      {makeIssue.isSuccess && (
+        <p role="status" className="text-sm text-emerald-700">
+          Issue added. Find it in the Issues tab; add more if the Rock needs several.
+        </p>
+      )}
+      {makeIssue.isError && (
+        <p role="alert" className="text-sm text-destructive">
+          Couldn&apos;t make the Issue: {makeIssue.error.message}
+        </p>
+      )}
       {query.isPending && <p className="text-sm">Loading…</p>}
       {query.isError && <p className="text-sm text-destructive">Couldn&apos;t load Rocks: {query.error.message}</p>}
       {query.data?.length === 0 && <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">No Rocks this quarter.</p>}
       {query.data && query.data.length > 0 && (
         <ul className="space-y-3">
           {query.data.map((rock) => (
-            <RockRow key={rock.id} rock={rock} />
+            <RockRow key={rock.id} rock={rock} onMakeIssue={canEdit && rock.status === "off_track" ? () => setTarget(rock) : undefined} />
           ))}
         </ul>
       )}
@@ -39,7 +64,7 @@ export function RocksSection({ teamId }: { teamId: string }) {
   );
 }
 
-function RockRow({ rock }: { rock: Rock }) {
+function RockRow({ rock, onMakeIssue }: { rock: Rock; onMakeIssue?: () => void }) {
   const done = rock.milestones.filter((m) => m.done).length;
   const next = rock.milestones.find((m) => !m.done);
   return (
@@ -49,9 +74,14 @@ function RockRow({ rock }: { rock: Rock }) {
           <div className="font-medium">{rock.title}</div>
           <div className="text-xs text-muted-foreground">{rock.owner_name}</div>
         </div>
-        <span className={`shrink-0 rounded-md px-2 py-0.5 text-xs font-medium ${STATUS_CLASS[rock.status]}`}>
-          {STATUS_LABEL[rock.status]}
-        </span>
+        <div className="flex shrink-0 items-center gap-2">
+          {onMakeIssue && (
+            <Button size="xs" variant="outline" onClick={onMakeIssue} aria-label={`Make an Issue from ${rock.title}`}>
+              <Plus /> Issue
+            </Button>
+          )}
+          <span className={`rounded-md px-2 py-0.5 text-xs font-medium ${STATUS_CLASS[rock.status]}`}>{STATUS_LABEL[rock.status]}</span>
+        </div>
       </div>
       <div className="flex items-center gap-2">
         <div className="h-1.5 flex-1 rounded-full bg-muted" aria-hidden>
