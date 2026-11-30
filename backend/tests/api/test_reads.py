@@ -15,6 +15,7 @@ async def test_me_lists_own_teams_or_all_for_admin(api):
     r = await api.get("/api/me", headers=as_user("u2"))
     assert r.status_code == 200
     assert r.json()["role"] == "team_member"
+    assert r.json()["email"] == "blake@acme.test"
     assert [t["id"] for t in r.json()["teams"]] == ["team_lead", "team_sales"]  # by name: Leadership, Sales
 
     admin_teams = (await api.get("/api/me", headers=as_user("u1"))).json()["teams"]

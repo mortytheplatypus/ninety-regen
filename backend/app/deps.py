@@ -19,7 +19,7 @@ def origin_allowed(http: HTTPConnection) -> bool:
 async def load_user(conn, user_id: str | None) -> dict:
     user = None
     if user_id:
-        user = await conn.fetchrow("SELECT id, company_id, name, role FROM users WHERE id = $1", user_id)
+        user = await conn.fetchrow("SELECT id, company_id, name, email, role FROM users WHERE id = $1", user_id)
     if user is None:
         raise HTTPException(401, "not signed in")
     return dict(user)

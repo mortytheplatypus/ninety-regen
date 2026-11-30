@@ -14,6 +14,7 @@ export interface Member {
 }
 
 export interface Me extends Member {
+  email: string;
   teams: TeamRef[];
 }
 

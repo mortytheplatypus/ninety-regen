@@ -25,6 +25,7 @@ class TeamRef(BaseModel):
 class Me(BaseModel):
     id: str
     name: str
+    email: str
     role: Role
     teams: list[TeamRef]  # every team in the company for admins
 

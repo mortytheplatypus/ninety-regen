@@ -47,12 +47,38 @@ export function AppHeader({ teamId }: { teamId?: string }) {
         </select>
         <div className="ml-auto flex items-center gap-3">
           {me.data && (
-            // Hover feedback only: there is no profile page to open yet.
-            <div className="cursor-pointer rounded-md px-2 py-1 leading-tight transition-colors hover:bg-muted">
+            // Hover (or keyboard focus) shows the profile card; there is no profile page to open yet.
+            <div
+              tabIndex={0}
+              className="group relative cursor-pointer rounded-md px-2 py-1 leading-tight transition-colors outline-none hover:bg-muted focus-visible:bg-muted"
+            >
               <p className="text-sm font-bold">{me.data.name}</p>
               <p className="text-xs text-muted-foreground capitalize">
                 {me.data.role.replace("_", " ")}
               </p>
+              <div
+                role="tooltip"
+                className="invisible absolute top-full right-0 z-30 mt-2 w-64 space-y-2 rounded-lg border bg-background p-3 text-left opacity-0 shadow-lg transition-opacity group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100"
+              >
+                <div>
+                  <p className="text-sm font-bold">{me.data.name}</p>
+                  <p className="text-xs text-muted-foreground">{me.data.email}</p>
+                </div>
+                <dl className="space-y-1 text-xs">
+                  <div className="flex justify-between gap-3">
+                    <dt className="text-muted-foreground">Role</dt>
+                    <dd className="font-medium capitalize">{me.data.role.replace("_", " ")}</dd>
+                  </div>
+                  <div className="flex justify-between gap-3">
+                    <dt className="text-muted-foreground">
+                      {me.data.teams.length === 1 ? "Team" : "Teams"}
+                    </dt>
+                    <dd className="text-right font-medium">
+                      {me.data.teams.map((t) => t.name).join(", ") || "None"}
+                    </dd>
+                  </div>
+                </dl>
+              </div>
             </div>
           )}
           <Button
