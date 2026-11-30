@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import { formatGoal, formatValue, shortDate } from "@/lib/format";
-import { useSaveScore, useScorecard } from "@/lib/queries";
+import { useIssueWrite, useSaveScore, useScorecard } from "@/lib/queries";
 import type { MeasurableStatus, Scorecard } from "@/lib/types";
 
 const STATUS_LABEL: Record<MeasurableStatus, string> = { on_track: "On track", off_track: "Off track", pending: "Pending" };
@@ -17,6 +17,8 @@ const STATUS_CLASS: Record<MeasurableStatus, string> = {
 export function ScorecardSection({ teamId, canEdit }: { teamId: string; canEdit: boolean }) {
   const query = useScorecard(teamId);
   const save = useSaveScore(teamId);
+  const makeIssue = useIssueWrite(teamId);
+  const making = makeIssue.isPending && makeIssue.variables?.kind === "fromCell" ? makeIssue.variables : undefined;
   return (
     <section className="space-y-3 rounded-lg border p-4">
       <h2 className="font-semibold">Scorecard</h2>
@@ -28,6 +30,8 @@ export function ScorecardSection({ teamId, canEdit }: { teamId: string; canEdit:
           canEdit={canEdit}
           pending={save.isPending ? save.variables : undefined}
           onSave={(measurableId, week, value) => save.mutate({ measurableId, week, value })}
+          making={making}
+          onMakeIssue={(measurableId, week) => makeIssue.mutate({ kind: "fromCell", measurableId, week })}
         />
       )}
       {save.isError && (
@@ -35,22 +39,32 @@ export function ScorecardSection({ teamId, canEdit }: { teamId: string; canEdit:
           Couldn&apos;t save the score: {save.error.message}
         </p>
       )}
+      {makeIssue.isError && (
+        <p role="alert" className="text-sm text-destructive">
+          Couldn&apos;t make the Issue: {makeIssue.error.message}
+        </p>
+      )}
     </section>
   );
 }
 
 type SaveScore = (measurableId: string, week: string, value: number | null) => void;
+type Cell = { measurableId: string; week: string };
 
 function ScorecardTable({
   data,
   canEdit,
   pending,
   onSave,
+  making,
+  onMakeIssue,
 }: {
   data: Scorecard;
   canEdit: boolean;
-  pending?: { measurableId: string; week: string; value: number | null };
+  pending?: Cell & { value: number | null };
   onSave: SaveScore;
+  making?: Cell;
+  onMakeIssue: (measurableId: string, week: string) => void;
 }) {
   const scroller = useRef<HTMLDivElement>(null);
   // Narrow screens: start at the newest weeks.
@@ -85,7 +99,7 @@ function ScorecardTable({
               {m.cells.map((cell) => {
                 const saving = pending?.measurableId === m.id && pending.week === cell.week;
                 const value = formatValue(saving ? pending.value : cell.value, m.unit);
-                const label = `${m.name}, ${shortDate(cell.week)}: ${value || "no score"}, ${STATUS_LABEL[cell.status]}`;
+                const label = `${m.name}, ${shortDate(cell.week)}: ${value || "no score"}, ${STATUS_LABEL[cell.status]}${cell.open_issue_id ? ", Issue open" : ""}`;
                 const className = `rounded-md px-2 py-1.5 tabular-nums ${STATUS_CLASS[cell.status]} ${saving ? "opacity-50" : ""}`;
                 return (
                   <td key={cell.week} className="p-1 text-center">
@@ -101,6 +115,25 @@ function ScorecardTable({
                       <div title={label} aria-label={label} className={className}>
                         {value || "—"}
                       </div>
+                    )}
+                    {cell.open_issue_id ? (
+                      <div className="mt-0.5 text-[10px] text-red-800" aria-hidden>
+                        Issue open
+                      </div>
+                    ) : (
+                      canEdit &&
+                      cell.status === "off_track" && (
+                        <button
+                          type="button"
+                          title="Make it an Issue"
+                          aria-label={`Make it an Issue: ${m.name}, week of ${shortDate(cell.week)}`}
+                          disabled={making?.measurableId === m.id && making.week === cell.week}
+                          className="mt-0.5 text-[10px] text-red-800 underline underline-offset-2 hover:no-underline disabled:opacity-50"
+                          onClick={() => onMakeIssue(m.id, cell.week)}
+                        >
+                          + Issue
+                        </button>
+                      )
                     )}
                   </td>
                 );

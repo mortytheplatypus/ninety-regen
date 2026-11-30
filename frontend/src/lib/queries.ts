@@ -46,9 +46,10 @@ export function useSaveScore(teamId: string) {
 export type IssueAction =
   | { kind: "create"; title: string; priority: number | null }
   | { kind: "priority"; issueId: string; priority: number | null }
-  | { kind: "solve"; issueId: string; note: string };
+  | { kind: "solve"; issueId: string; note: string }
+  | { kind: "fromCell"; measurableId: string; week: string };
 
-/** Create an Issue, set its priority, or solve it. Refetches Issues and the Scorecard (its open-Issue links). */
+/** Create an Issue (directly or from an off-track Scorecard cell), set its priority, or solve it. Refetches Issues and the Scorecard (its open-Issue links). */
 export function useIssueWrite(teamId: string) {
   const userId = useUserId() ?? null;
   const client = useQueryClient();
@@ -61,6 +62,8 @@ export function useIssueWrite(teamId: string) {
           return apiSend("PATCH", `/issues/${action.issueId}`, userId, { priority: action.priority });
         case "solve":
           return apiSend("POST", `/issues/${action.issueId}/solve`, userId, { note: action.note });
+        case "fromCell": // Make it an Issue: the server returns the cell's unsolved Issue if it already has one
+          return apiSend("POST", `/teams/${teamId}/measurables/${action.measurableId}/weeks/${action.week}/issue`, userId);
       }
     },
     onSettled: () =>
