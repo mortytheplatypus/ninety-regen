@@ -17,10 +17,16 @@ export function AppHeader({ teamId }: { teamId?: string }) {
   const client = useQueryClient();
 
   return (
-    <header className="border-b">
+    <header className="sticky top-0 z-20 border-b bg-background/90 backdrop-blur">
       {/* Same width and gutters as <main> in TeamShell so header and content share edges. */}
       <div className="mx-auto flex w-full max-w-7xl flex-wrap items-center gap-3 px-4 py-3 md:px-6">
-        <Link href="/" className="font-semibold">
+        <Link href="/" className="flex items-center gap-2 font-bold tracking-tight">
+          <span
+            aria-hidden
+            className="grid size-6 place-items-center rounded-md bg-primary text-xs text-primary-foreground"
+          >
+            N
+          </span>
           Ninety
         </Link>
         <span aria-hidden className="-mx-1 text-muted-foreground">
@@ -39,11 +45,22 @@ export function AppHeader({ teamId }: { teamId?: string }) {
             </option>
           ))}
         </select>
-        <div className="ml-auto flex items-center gap-2 text-sm">
-          {me.data && <span>{me.data.name}</span>}
+        <div className="ml-auto flex items-center gap-3">
+          {me.data && (
+            // Hover feedback only: there is no profile page to open yet.
+            <div className="cursor-pointer rounded-md px-2 py-1 leading-tight transition-colors hover:bg-muted">
+              <p className="text-sm font-bold">{me.data.name}</p>
+              <p className="text-xs text-muted-foreground capitalize">
+                {me.data.role.replace("_", " ")}
+              </p>
+            </div>
+          )}
           <Button
             variant="ghost"
-            size="sm"
+            size="icon"
+            className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+            title="Sign out"
+            aria-label="Sign out"
             onClick={async () => {
               await apiSend("POST", "/auth/logout").catch(() => {}); // signed out locally even if the server is down
               setUserId(null);
@@ -51,7 +68,7 @@ export function AppHeader({ teamId }: { teamId?: string }) {
               router.push("/");
             }}
           >
-            <LogOut /> Sign out
+            <LogOut />
           </Button>
         </div>
       </div>

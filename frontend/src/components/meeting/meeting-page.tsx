@@ -101,7 +101,7 @@ function Meeting({
             No meeting is running for this team.
           </p>
         )}
-        {canEdit && (
+        {canEdit && !lastId && (
           <Button
             size="sm"
             disabled={write.isPending}

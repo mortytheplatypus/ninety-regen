@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { formatGoal, formatValue, shortDate } from "@/lib/format";
 import { useIssueWrite, useSaveScore, useScorecard } from "@/lib/queries";
-import type { MeasurableStatus, Scorecard } from "@/lib/types";
+import type { Goal, MeasurableStatus, Scorecard } from "@/lib/types";
 
 export const STATUS_LABEL: Record<MeasurableStatus, string> = { on_track: "On track", off_track: "Off track", pending: "Pending" };
 // Colour is never the only signal: each cell also carries the status as text (title / aria-label).
@@ -13,6 +13,9 @@ const STATUS_CLASS: Record<MeasurableStatus, string> = {
   off_track: "bg-red-50 text-red-800",
   pending: "bg-muted text-foreground/60",
 };
+
+// Spells out the goal's symbol (≥, ≤, =, a range) under the number.
+const GOAL_WORD: Record<Goal["type"], string> = { at_least: "at least", at_most: "at most", exactly: "exactly", between: "between" };
 
 export function ScorecardSection({ teamId, canEdit }: { teamId: string; canEdit: boolean }) {
   const query = useScorecard(teamId);
@@ -77,10 +80,25 @@ function ScorecardTable({
       <table className="w-full border-separate border-spacing-0 text-sm">
         <thead>
           <tr>
-            <th className="sticky left-0 min-w-44 bg-background p-2 text-left font-medium">Measurable</th>
-            <th className="p-2 text-left font-medium">Goal</th>
-            {data.weeks.map((week) => (
-              <th key={week} className="p-2 text-center font-medium whitespace-nowrap">
+            <th
+              title="A number the team tracks every week. The person under the name owns it."
+              className="sticky left-0 min-w-44 rounded-tl-md bg-primary p-2 text-left font-medium text-primary-foreground"
+            >
+              Measurable
+              <div className="text-[10px] font-normal text-primary-foreground/70">tracked weekly · owner</div>
+            </th>
+            <th
+              title="The target each weekly score is compared with: meet it and the cell turns green, miss it and it turns red."
+              className="border-r-2 border-background bg-primary p-2 text-left font-medium whitespace-nowrap text-primary-foreground"
+            >
+              Goal
+              <div className="text-[10px] font-normal text-primary-foreground/70">weekly target</div>
+            </th>
+            {data.weeks.map((week, i) => (
+              <th
+                key={week}
+                className={`bg-primary p-2 text-center font-medium whitespace-nowrap text-primary-foreground ${i === data.weeks.length - 1 ? "rounded-tr-md" : ""}`}
+              >
                 {shortDate(week)}
                 {week === data.last_closed_week && <div className="text-[10px] font-normal">last week</div>}
                 {week === data.current_week && <div className="text-[10px] font-normal">this week</div>}
@@ -91,11 +109,14 @@ function ScorecardTable({
         <tbody>
           {data.measurables.map((m) => (
             <tr key={m.id}>
-              <th scope="row" className="sticky left-0 bg-background p-2 text-left font-normal">
-                <div className="font-medium">{m.name}</div>
+              <th scope="row" className="sticky left-0 border-b-2 border-background bg-muted p-2 text-left font-normal">
+                <div className="font-semibold">{m.name}</div>
                 <div className="text-xs text-muted-foreground">{m.owner_name}</div>
               </th>
-              <td className="p-2 whitespace-nowrap text-muted-foreground">{formatGoal(m.goal, m.unit)}</td>
+              <td className="border-r-2 border-b-2 border-background bg-sky-50 p-2 whitespace-nowrap">
+                <div className="font-medium text-sky-900 tabular-nums">{formatGoal(m.goal, m.unit)}</div>
+                <div className="text-[10px] text-sky-700">{GOAL_WORD[m.goal.type]}</div>
+              </td>
               {m.cells.map((cell) => {
                 const saving = pending?.measurableId === m.id && pending.week === cell.week;
                 const value = formatValue(saving ? pending.value : cell.value, m.unit);
