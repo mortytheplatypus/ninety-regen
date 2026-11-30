@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, CheckCircle2, Plus, X } from "lucide-react";
+import { Check, CheckCircle2, CircleAlert, Plus, X } from "lucide-react";
 import { useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -13,6 +13,8 @@ import {
 } from "@/lib/queries";
 import { useUserId } from "@/lib/session";
 import type { Issue } from "@/lib/types";
+
+import { SectionCard } from "./section-card";
 
 type State = "open" | "solved";
 
@@ -29,9 +31,20 @@ export function IssuesSection({
   const query = useIssues(teamId, state);
 
   return (
-    <section className="space-y-3 rounded-lg border p-4">
-      <div className="flex items-center justify-between gap-2">
-        <h2 className="font-semibold">Issues</h2>
+    <SectionCard
+      tone="issues"
+      icon={CircleAlert}
+      title={
+        <>
+          Issues
+          {query.data && (
+            <span className="rounded-full bg-rose-100 px-2 py-0.5 text-xs font-medium">
+              {query.data.length} {state}
+            </span>
+          )}
+        </>
+      }
+      aside={
         <div role="group" aria-label="Show Issues" className="flex gap-1">
           {(["open", "solved"] as const).map((s) => (
             <Button
@@ -45,7 +58,8 @@ export function IssuesSection({
             </Button>
           ))}
         </div>
-      </div>
+      }
+    >
       {canEdit && state === "open" && <CreateIssueForm teamId={teamId} />}
       {query.isPending && <p className="text-sm">Loading…</p>}
       {query.isError && (
@@ -54,10 +68,12 @@ export function IssuesSection({
         </p>
       )}
       {query.data?.length === 0 && (
-        <p className="text-sm text-muted-foreground">No {state} Issues.</p>
+        <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">
+          No {state} Issues.
+        </p>
       )}
       {query.data && query.data.length > 0 && (
-        <ol className="divide-y">
+        <ol className="space-y-2">
           {query.data.map((issue) => (
             <IssueRow
               key={issue.id}
@@ -68,7 +84,7 @@ export function IssuesSection({
           ))}
         </ol>
       )}
-    </section>
+    </SectionCard>
   );
 }
 
@@ -164,7 +180,7 @@ function IssueRow({
   const [solving, setSolving] = useState(false);
 
   return (
-    <li className="space-y-2 py-2 text-sm">
+    <li className="space-y-2 rounded-lg border px-3 py-2 text-sm">
       <div className="flex gap-3">
         <span className="w-14 shrink-0 text-center font-medium tabular-nums">
           {canEdit ? (

@@ -16,6 +16,7 @@ import type { Me, TeamRef } from "@/lib/types";
 import { IssuesSection } from "./issues-section";
 import { RocksSection } from "./rocks-section";
 import { ScorecardSection } from "./scorecard-section";
+import { TONES } from "./section-card";
 import { TodosSection } from "./todos-section";
 
 type ShellContext = { team: TeamRef; me: Me; canEdit: boolean };
@@ -89,9 +90,9 @@ function TeamContent({ team, canEdit }: { team: TeamRef; canEdit: boolean }) {
             aria-selected={tab === t.id}
             aria-controls={`panel-${t.id}`}
             onClick={() => setTab(t.id)}
-            className={`-mb-px flex items-center gap-1.5 border-b-2 px-4 py-2 text-sm font-medium ${
+            className={`-mb-px flex items-center gap-1.5 rounded-t-md border-b-2 px-4 py-2 text-sm font-medium ${
               tab === t.id
-                ? "border-primary text-foreground"
+                ? `${TONES[t.id].edge} ${TONES[t.id].band} ${TONES[t.id].text}`
                 : "border-transparent text-muted-foreground hover:text-foreground"
             }`}
           >

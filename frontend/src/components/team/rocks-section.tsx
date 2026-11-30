@@ -1,10 +1,15 @@
 "use client";
 
+import { Mountain } from "lucide-react";
+
 import { shortDate } from "@/lib/format";
 import { useRocks } from "@/lib/queries";
 import type { Rock, RockStatus } from "@/lib/types";
 
+import { SectionCard } from "./section-card";
+
 const STATUS_LABEL: Record<RockStatus, string> = { on_track: "On track", off_track: "Off track", complete: "Complete" };
+const BAR_CLASS: Record<RockStatus, string> = { on_track: "bg-emerald-500", off_track: "bg-red-500", complete: "bg-foreground/60" };
 const STATUS_CLASS: Record<RockStatus, string> = {
   on_track: "bg-emerald-50 text-emerald-800",
   off_track: "bg-red-50 text-red-800",
@@ -14,28 +19,31 @@ const STATUS_CLASS: Record<RockStatus, string> = {
 export function RocksSection({ teamId }: { teamId: string }) {
   const query = useRocks(teamId);
   return (
-    <section className="space-y-3 rounded-lg border p-4">
-      <h2 className="font-semibold">
-        Rocks{query.data?.[0] && <span className="ml-2 text-sm font-normal text-muted-foreground">{query.data[0].quarter}</span>}
-      </h2>
+    <SectionCard
+      tone="rocks"
+      icon={Mountain}
+      title="Rocks"
+      aside={query.data?.[0] && <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-medium text-amber-900">{query.data[0].quarter}</span>}
+    >
       {query.isPending && <p className="text-sm">Loading…</p>}
       {query.isError && <p className="text-sm text-destructive">Couldn&apos;t load Rocks: {query.error.message}</p>}
-      {query.data?.length === 0 && <p className="text-sm text-muted-foreground">No Rocks this quarter.</p>}
+      {query.data?.length === 0 && <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">No Rocks this quarter.</p>}
       {query.data && query.data.length > 0 && (
-        <ul className="divide-y">
+        <ul className="space-y-3">
           {query.data.map((rock) => (
             <RockRow key={rock.id} rock={rock} />
           ))}
         </ul>
       )}
-    </section>
+    </SectionCard>
   );
 }
 
 function RockRow({ rock }: { rock: Rock }) {
   const done = rock.milestones.filter((m) => m.done).length;
+  const next = rock.milestones.find((m) => !m.done);
   return (
-    <li className="space-y-2 py-3 text-sm">
+    <li className="space-y-2 rounded-lg border p-3 text-sm">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="font-medium">{rock.title}</div>
@@ -47,14 +55,16 @@ function RockRow({ rock }: { rock: Rock }) {
       </div>
       <div className="flex items-center gap-2">
         <div className="h-1.5 flex-1 rounded-full bg-muted" aria-hidden>
-          <div className="h-full rounded-full bg-primary" style={{ width: `${rock.progress_percent}%` }} />
+          <div className={`h-full rounded-full ${BAR_CLASS[rock.status]}`} style={{ width: `${rock.progress_percent}%` }} />
         </div>
         <span className="w-10 text-right text-xs tabular-nums">{rock.progress_percent}%</span>
       </div>
+      {rock.milestones.length === 0 && <p className="text-xs text-muted-foreground">No milestones yet, so progress stays at 0%.</p>}
       {rock.milestones.length > 0 && (
         <details>
           <summary className="cursor-pointer text-xs text-muted-foreground">
-            Milestones ({done}/{rock.milestones.length} done)
+            Milestones {done}/{rock.milestones.length} done
+            {next && ` · Next: ${next.title} (${shortDate(next.due_date)})`}
           </summary>
           <ul className="mt-1 space-y-1 pl-4">
             {rock.milestones.map((m) => (
