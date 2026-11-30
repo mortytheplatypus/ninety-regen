@@ -6,13 +6,15 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, Field, StringConstraints
 
 from app.rules.constants import (
-    ADMIN, AT_LEAST, AT_MOST, BETWEEN, COMPLETE, EXACTLY, OBSERVER, OFF_TRACK, ON_TRACK, PENDING, TEAM_MEMBER,
+    ADMIN, AT_LEAST, AT_MOST, BETWEEN, COMPLETE, CONCLUDE, EXACTLY, IDS, OBSERVER, OFF_TRACK, ON_TRACK, PENDING,
+    SCORECARD, TEAM_MEMBER,
 )
 
 MeasurableStatus = Literal[ON_TRACK, OFF_TRACK, PENDING]
 RockStatus = Literal[ON_TRACK, OFF_TRACK, COMPLETE]
 Role = Literal[ADMIN, TEAM_MEMBER, OBSERVER]
 GoalType = Literal[AT_LEAST, AT_MOST, BETWEEN, EXACTLY]
+Section = Literal[SCORECARD, IDS, CONCLUDE]
 
 
 class TeamRef(BaseModel):
@@ -154,3 +156,48 @@ class SolveIn(BaseModel):
 class TodoIn(BaseModel):
     title: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
     owner_id: str
+
+
+class Rating(BaseModel):
+    user_id: str
+    rating: int
+
+
+class NewTodo(BaseModel):
+    id: str
+    title: str
+    owner_name: str
+
+
+class MeetingState(BaseModel):
+    """Everything an attendee's screen needs. The client derives the timer from
+    section_started_at + (its clock - server_now offset), so all screens agree."""
+    id: str
+    team_id: str
+    facilitator_id: str
+    started_at: datetime
+    section: Section
+    section_started_at: datetime
+    server_now: datetime
+    section_seconds: dict[Section, int]  # each section's time box
+    over_time: bool  # the current section has run past its time box (it never auto-advances)
+    attendees: list[Member]
+    ratings: list[Rating]
+    new_todos: list[NewTodo]  # To-Dos created since the meeting started
+
+
+class MeetingSummary(BaseModel):
+    scorecard_week: date  # the last closed week at the meeting's start
+    measurable_status: dict[str, MeasurableStatus]
+    issues_solved: list[str]
+    todos_created: list[str]
+    attendee_ids: list[str]
+    rating: float | None
+
+
+class AdvanceIn(BaseModel):
+    section: Section
+
+
+class RatingIn(BaseModel):
+    rating: Annotated[int, Field(ge=1, le=10)]

@@ -60,3 +60,13 @@ async def todo_writer(todo_id: str, user=Depends(get_current_user), conn=Depends
         raise HTTPException(404, "todo not found")
     await check_team_access(conn, user, todo["team_id"], write=True)
     return dict(todo)
+
+
+async def meeting_reader(meeting_id: str, user=Depends(get_current_user), conn=Depends(get_conn)) -> dict:
+    """Route dependency for /meetings/{meeting_id}/...: 404 unknown meeting, then the meeting's team's read check.
+    Returns the meetings row; routes add the facilitator / attendee / role checks they need."""
+    meeting = await conn.fetchrow("SELECT * FROM meetings WHERE id = $1", meeting_id)
+    if meeting is None:
+        raise HTTPException(404, "meeting not found")
+    await check_team_access(conn, user, meeting["team_id"])
+    return dict(meeting)

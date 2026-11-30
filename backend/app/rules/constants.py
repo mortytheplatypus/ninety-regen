@@ -23,3 +23,9 @@ TODO_TARGET_PERCENT = 90
 TODO_DUE_DAYS = 7
 
 PERCENT_MAX = 100
+
+# Level 10 Meeting agenda, in order, with each section's time box in minutes
+SCORECARD = "scorecard"
+IDS = "ids"
+CONCLUDE = "conclude"
+SECTION_MINUTES = {SCORECARD: 5, IDS: 60, CONCLUDE: 10}

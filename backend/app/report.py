@@ -17,6 +17,12 @@ from app.rules.business import (
 from app.rules.time import company_today, last_13_weeks
 
 
+def summary_json(meeting: dict, data: dict) -> dict:
+    """An ended meeting's summary, JSON-ready: what the report prints and what meetings.summary stores."""
+    summary = meeting_summary(meeting, data["measurables"], data["score_map"], data["issues"], data["todos"])
+    return {**summary, "scorecard_week": summary["scorecard_week"].isoformat()}
+
+
 def team_report(data: dict, now: datetime) -> dict:
     """`data` is load_team's output. Pure: no DB, no clock."""
     weeks = last_13_weeks(now)
@@ -35,10 +41,7 @@ def team_report(data: dict, now: datetime) -> dict:
         rocks[rock["id"]] = {"status": rock_status(rock["status"], milestones, today),
                              "progress_percent": rock_progress(rock["status"], milestones)}
 
-    meetings = {}
-    for meeting in data["meetings"]:
-        summary = meeting_summary(meeting, data["measurables"], score_map, data["issues"], data["todos"])
-        meetings[meeting["id"]] = {**summary, "scorecard_week": summary["scorecard_week"].isoformat()}
+    meetings = {meeting["id"]: summary_json(meeting, data) for meeting in data["meetings"]}
 
     return {
         "measurable_status": measurable_statuses,
