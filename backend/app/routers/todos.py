@@ -3,7 +3,7 @@ from fastapi import APIRouter, Depends, Response
 
 from app.db import get_conn
 from app.deps import issue_writer, todo_writer
-from app.routers.schemas import Created, TodoIn
+from app.schemas import Created, TodoIn
 from app.services import todos as todos_service
 
 router = APIRouter(prefix="/api", tags=["todos"])

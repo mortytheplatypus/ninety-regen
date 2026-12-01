@@ -6,7 +6,7 @@ from app.core.clock import clock
 from app.errors import ErrorKind, ServiceError
 from app.realtime import publish_changed
 from app.repositories import todos as todos_repo
-from app.routers.meetings import publish_meeting  # shortcut: moves to services/meetings with the meetings slice
+from app.services.meetings import publish_meeting
 from app.rules.constants import TODO_DUE_DAYS
 from app.rules.time import company_today
 

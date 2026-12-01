@@ -1,99 +1,12 @@
-"""Level 10 Meeting state machine (brief 2.5). The server owns the section and its start time; clients only render it."""
-import json
-from uuid import uuid4
+"""Level 10 Meeting endpoints (brief 2.5): thin HTTP over services/meetings."""
+from fastapi import APIRouter, Depends, Response
 
-import asyncpg
-from fastapi import APIRouter, Depends, HTTPException, Response
-
-from app.queries import QUERY
-from app.routers.schemas import AdvanceIn, MeetingState, MeetingSummary, RatingIn, SpeedIn
-from app.core.clock import clock
 from app.db import get_conn
 from app.deps import check_team_access, get_current_user, meeting_reader, team_reader, team_writer
-from app.realtime import publish
-from app.report import summary_json
-from app.repo import load_team
-from app.rules.constants import CONCLUDE, SCORECARD, SECTION_MINUTES
+from app.schemas import AdvanceIn, MeetingState, MeetingSummary, RatingIn, SpeedIn
+from app.services import meetings as meetings_service
 
 router = APIRouter(prefix="/api", tags=["meetings"])
-
-
-def timer_anchor_at(m: dict):
-    """When the timer's current line segment began: NULL means the section start."""
-
-    return m["timer_anchor_at"] or m["section_started_at"]
-
-
-def timer_seconds(
-    m: dict,
-    now,
-) -> float:
-    """The section timer's reading: where the last segment began, plus real time since x its speed."""
-
-    return m["timer_anchor_seconds"] + (now - timer_anchor_at(m)).total_seconds() * m["timer_speed"]
-
-
-async def meeting_state(
-    conn,
-    meeting_id: str,
-) -> dict:
-    m = await conn.fetchrow(QUERY.DEPS.MEETING_BY_ID, meeting_id)
-
-    now = clock.now()
-
-    attendees = await conn.fetch(QUERY.MEETINGS.ATTENDEES, meeting_id)
-
-    ratings = await conn.fetch(QUERY.MEETINGS.RATINGS, meeting_id)
-
-    new_todos = await conn.fetch(QUERY.MEETINGS.NEW_TODOS, m["team_id"], m["started_at"])
-
-    section_seconds = {section: minutes * 60 for section, minutes in SECTION_MINUTES.items()}
-
-    return {
-        **dict(m), "section": m["current_section"], "server_now": now, "section_seconds": section_seconds,
-        "timer_anchor_at": timer_anchor_at(m),
-        "over_time": timer_seconds(m, now) > section_seconds[m["current_section"]],
-        "attendees": [dict(r) for r in attendees], "ratings": [dict(r) for r in ratings],
-        "new_todos": [dict(r) for r in new_todos],
-    }
-
-
-async def active_state(
-    conn,
-    team_id: str,
-) -> dict | None:
-    """The team's active meeting as JSON-ready state, or None."""
-
-    meeting_id = await conn.fetchval(QUERY.MEETINGS.ACTIVE_ID, team_id)
-
-    return MeetingState(**await meeting_state(conn, meeting_id)).model_dump(mode="json") if meeting_id else None
-
-
-async def publish_meeting(
-    conn,
-    team_id: str,
-    **extra,
-) -> dict | None:
-    """Push the team's current meeting state to every open socket. Returns that state."""
-
-    state = await active_state(conn, team_id)
-
-    await publish(team_id, {"type": "meeting", "state": state, **extra})
-
-    return state
-
-
-def _require_active(meeting: dict) -> None:
-    if meeting["ended_at"] is not None:
-        raise HTTPException(409, "meeting has ended")
-
-
-def _require_facilitator(
-    meeting: dict,
-    user: dict,
-) -> None:
-    if meeting["facilitator_id"] != user["id"]:
-        raise HTTPException(403, "only the facilitator can do this")
 
 
 @router.post(
@@ -107,17 +20,7 @@ async def start(
     user=Depends(team_writer),
     conn=Depends(get_conn),
 ):
-    meeting_id, now = str(uuid4()), clock.now()
-
-    try:
-        async with conn.transaction():
-            await conn.execute(QUERY.MEETINGS.INSERT, meeting_id, team_id, user["id"], SCORECARD, now)
-
-            await conn.execute(QUERY.MEETINGS.ATTENDEE_INSERT, meeting_id, user["id"])
-    except asyncpg.UniqueViolationError:  # uq_one_active_meeting
-        raise HTTPException(409, "this team already has an active meeting")
-
-    return await publish_meeting(conn, team_id)
+    return await meetings_service.start(conn, team_id, user["id"])
 
 
 @router.get(
@@ -130,7 +33,7 @@ async def active(
     user=Depends(team_reader),
     conn=Depends(get_conn),
 ):
-    return await active_state(conn, team_id)
+    return await meetings_service.active_state(conn, team_id)
 
 
 @router.post(
@@ -143,11 +46,7 @@ async def join(
     user=Depends(get_current_user),
     conn=Depends(get_conn),
 ):
-    _require_active(meeting)
-
-    await conn.execute(QUERY.MEETINGS.ATTENDEE_INSERT_IF_NEW, meeting["id"], user["id"])
-
-    return await publish_meeting(conn, meeting["team_id"])
+    return await meetings_service.join(conn, meeting, user)
 
 
 @router.post(
@@ -161,15 +60,7 @@ async def advance(
     user=Depends(get_current_user),
     conn=Depends(get_conn),
 ):
-    _require_facilitator(meeting, user)
-
-    _require_active(meeting)
-
-    if body.section != meeting["current_section"]:  # re-selecting the current section keeps its timer
-        # a new section restarts the timer from 0 (the chosen speed carries over)
-        await conn.execute(QUERY.MEETINGS.ADVANCE, meeting["id"], body.section, clock.now())
-
-    return await publish_meeting(conn, meeting["team_id"])
+    return await meetings_service.advance(conn, meeting, user, body.section)
 
 
 @router.post(
@@ -183,15 +74,7 @@ async def set_speed(
     user=Depends(get_current_user),
     conn=Depends(get_conn),
 ):
-    _require_facilitator(meeting, user)
-
-    _require_active(meeting)
-
-    now = clock.now()
-
-    await conn.execute(QUERY.MEETINGS.SET_SPEED, meeting["id"], body.speed, now, timer_seconds(meeting, now))
-
-    return await publish_meeting(conn, meeting["team_id"])
+    return await meetings_service.set_speed(conn, meeting, user, body.speed)
 
 
 @router.put(
@@ -208,17 +91,7 @@ async def rate(
 ):
     await check_team_access(conn, user, meeting["team_id"], write=True)  # observers can't rate
 
-    if not await conn.fetchval(QUERY.MEETINGS.ATTENDEE_EXISTS, meeting["id"], user["id"]):
-        raise HTTPException(403, "only attendees can rate")
-
-    _require_active(meeting)
-
-    if meeting["current_section"] != CONCLUDE:
-        raise HTTPException(409, "ratings open in Conclude")
-
-    await conn.execute(QUERY.MEETINGS.RATING_UPSERT, meeting["id"], user["id"], body.rating)
-
-    await publish_meeting(conn, meeting["team_id"])
+    await meetings_service.rate(conn, meeting, user, body.rating)
 
 
 @router.post(
@@ -231,24 +104,7 @@ async def end(
     user=Depends(get_current_user),
     conn=Depends(get_conn),
 ):
-    _require_facilitator(meeting, user)
-
-    async with conn.transaction():
-        # WHERE ended_at IS NULL: a concurrent second end gets 409 instead of overwriting the first
-        if not await conn.fetchval(QUERY.MEETINGS.END, meeting["id"], clock.now()):
-            raise HTTPException(409, "meeting has ended")
-
-        data = await load_team(conn, meeting["team_id"])
-
-        summary = summary_json(next(m for m in data["meetings"] if m["id"] == meeting["id"]), data)
-
-        # Stored, not recomputed later: later score edits or solves must not change a past summary.
-        await conn.execute(QUERY.MEETINGS.STORE_SUMMARY, meeting["id"], json.dumps(summary))
-
-    # state is now null; ended_meeting_id tells attendees which summary to show
-    await publish_meeting(conn, meeting["team_id"], ended_meeting_id=meeting["id"])
-
-    return summary
+    return await meetings_service.end(conn, meeting, user)
 
 
 @router.get(
@@ -257,7 +113,4 @@ async def end(
     summary="An ended meeting's stored summary",
 )
 async def summary(meeting=Depends(meeting_reader)):
-    if meeting["summary"] is None:
-        raise HTTPException(409, "meeting has no summary yet")
-
-    return json.loads(meeting["summary"])
+    return meetings_service.stored_summary(meeting)

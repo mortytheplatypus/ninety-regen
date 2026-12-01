@@ -2,7 +2,7 @@
 from fastapi import APIRouter, Depends, HTTPException, Response
 
 from app.queries import QUERY
-from app.routers.schemas import LoginIn, LoginOut
+from app.schemas import LoginIn, LoginOut
 from app.auth import COOKIE, TOKEN_TTL_SECONDS, hash_password, make_token, verify_password
 from app.db import get_conn
 

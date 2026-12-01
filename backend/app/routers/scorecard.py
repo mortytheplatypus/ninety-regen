@@ -1,38 +1,16 @@
 """Scorecard writes (brief 2.5): set or clear one week's score (last save wins); Make it an Issue (duplicate-free)."""
 from datetime import date
-from uuid import uuid4
 
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, Depends, Response
 
-from app.queries import QUERY
-from app.routers.schemas import Created, MakeIssueIn, ScoreIn
-from app.core.clock import clock
 from app.db import get_conn
 from app.deps import team_writer
-from app.realtime import publish_changed
-from app.repo import goal_from_row
-from app.rules.business import measurable_status
-from app.rules.constants import OFF_TRACK
-from app.rules.time import last_13_weeks
+from app.schemas import Created, MakeIssueIn, ScoreIn
+from app.services import scorecard as scorecard_service
 
 router = APIRouter(prefix="/api", tags=["scorecard"])
 
 SCORE_PATH = "/teams/{team_id}/measurables/{measurable_id}/scores/{week}"
-
-
-async def _check_cell(
-    conn,
-    team_id: str,
-    measurable_id: str,
-    week: date,
-) -> None:
-    """404 if the Measurable isn't this team's; 422 unless week is one of the 13 Mondays on the Scorecard."""
-
-    if not await conn.fetchval(QUERY.SCORECARD.MEASURABLE_ON_TEAM, measurable_id, team_id):
-        raise HTTPException(404, "measurable not found on this team")
-
-    if week not in last_13_weeks(clock.now()):
-        raise HTTPException(422, "week must be a Monday within the Scorecard's 13 weeks")
 
 
 @router.put(
@@ -49,11 +27,7 @@ async def put_score(
     user=Depends(team_writer),
     conn=Depends(get_conn),
 ):
-    await _check_cell(conn, team_id, measurable_id, week)
-
-    await conn.execute(QUERY.SCORECARD.SCORE_UPSERT, measurable_id, week, body.value)
-
-    await publish_changed(team_id, "scorecard")
+    await scorecard_service.put_score(conn, team_id, measurable_id, week, body.value)
 
 
 @router.delete(
@@ -69,12 +43,7 @@ async def delete_score(
     user=Depends(team_writer),
     conn=Depends(get_conn),
 ):
-    await _check_cell(conn, team_id, measurable_id, week)
-
-    # value is NOT NULL, so clearing a score means deleting its row
-    await conn.execute(QUERY.SCORECARD.SCORE_DELETE, measurable_id, week)
-
-    await publish_changed(team_id, "scorecard")
+    await scorecard_service.delete_score(conn, team_id, measurable_id, week)
 
 
 @router.post(
@@ -93,45 +62,16 @@ async def make_issue(
     user=Depends(team_writer),
     conn=Depends(get_conn),
 ):
-    await _check_cell(conn, team_id, measurable_id, week)
+    issue_id, created = await scorecard_service.make_issue(
+        conn,
+        team_id,
+        measurable_id,
+        week,
+        user["id"],
+        body and body.title,
+    )
 
-    m = await conn.fetchrow(QUERY.SCORECARD.MEASURABLE_GOAL, measurable_id)
+    if not created:
+        response.status_code = 200
 
-    value = await conn.fetchval(QUERY.SCORECARD.SCORE_VALUE, measurable_id, week)
-
-    # Recomputed here, never trusted from the client.
-    if measurable_status(goal_from_row(m), value, week, clock.now()) != OFF_TRACK:
-        raise HTTPException(409, "only an off-track cell can be made an Issue")
-
-    # The caller may name the Issue; otherwise the default. (An already-open Issue for the cell is returned as is.)
-    title = (body and body.title) or f"{m['name']} – week of {week.strftime('%b')} {week.day}, {week.year}"
-
-    # Duplicate-free under concurrency: the partial unique index uq_open_measurable_issue allows one unsolved
-    # Issue per cell. A racing insert waits for the winner's commit, then DO NOTHING; each statement here runs
-    # in its own READ COMMITTED snapshot, so the follow-up SELECT sees the winner's row. Loop in case that
-    # Issue gets solved in between (then the next insert succeeds).
-    for _ in range(3):
-        new_id = await conn.fetchval(
-            QUERY.SCORECARD.ISSUE_INSERT_FROM_CELL,
-            str(uuid4()),
-            team_id,
-            title,
-            user["id"],
-            clock.now(),
-            measurable_id,
-            week,
-        )
-
-        if new_id:
-            await publish_changed(team_id, "scorecard", "issues")
-
-            return {"id": new_id}
-
-        existing = await conn.fetchval(QUERY.SCORECARD.ISSUE_OPEN_FOR_CELL, measurable_id, week)
-
-        if existing:
-            response.status_code = 200
-
-            return {"id": existing}
-
-    raise HTTPException(409, "the cell's Issue kept changing; try again")
+    return {"id": issue_id}

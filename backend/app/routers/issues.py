@@ -3,7 +3,7 @@ from fastapi import APIRouter, Depends, Response
 
 from app.db import get_conn
 from app.deps import get_current_user, issue_writer, team_writer, todo_writer
-from app.routers.schemas import Created, IssueIn, IssuePriorityIn, MakeIssueIn, SolveIn
+from app.schemas import Created, IssueIn, IssuePriorityIn, MakeIssueIn, SolveIn
 from app.services import issues as issues_service
 
 router = APIRouter(prefix="/api", tags=["issues"])

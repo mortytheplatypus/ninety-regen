@@ -233,6 +233,6 @@ class LoginIn(BaseModel):
 
 
 class LoginOut(BaseModel):
-    access_token: str  # the same JWT that's set as the HttpOnly cookie, for clients that send it as Bearer
+    access_token: str
     token_type: Literal["bearer"] = "bearer"
     user: Member
