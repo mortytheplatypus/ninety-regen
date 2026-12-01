@@ -22,6 +22,10 @@ async def list_new_todos(conn, team_id: str, since: datetime):
     return await conn.fetch(QUERY.MEETINGS.NEW_TODOS, team_id, since)
 
 
+async def list_ended(conn, team_id: str):
+    return await conn.fetch(QUERY.MEETINGS.ENDED, team_id)
+
+
 async def get_active_id(conn, team_id: str) -> str | None:
     return await conn.fetchval(QUERY.MEETINGS.ACTIVE_ID, team_id)
 

@@ -130,6 +130,11 @@ class QUERY:
 
         ACTIVE_ID = "SELECT id FROM meetings WHERE team_id = $1 AND ended_at IS NULL"
 
+        ENDED = (
+            "SELECT id, started_at, ended_at FROM meetings "
+            "WHERE team_id = $1 AND ended_at IS NOT NULL ORDER BY ended_at DESC, id"
+        )
+
         INSERT = (
             "INSERT INTO meetings (id, team_id, facilitator_id, current_section, section_started_at, started_at) "
             "VALUES ($1, $2, $3, $4, $5, $5)"

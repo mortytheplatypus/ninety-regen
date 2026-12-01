@@ -206,6 +206,12 @@ class MeetingState(BaseModel):
     new_todos: list[NewTodo]  # To-Dos created since the meeting started
 
 
+class EndedMeeting(BaseModel):
+    id: str
+    started_at: datetime
+    ended_at: datetime
+
+
 class MeetingSummary(BaseModel):
     scorecard_week: date  # the last closed week at the meeting's start
     measurable_status: dict[str, MeasurableStatus]

@@ -144,3 +144,13 @@ async def test_timer_speed_keeps_the_reading_and_resets_on_a_new_section(api, mo
 
     state = (await act(api, meeting_id, "advance", "u3", section="ids")).json()
     assert (state["timer_speed"], state["timer_anchor_seconds"], state["over_time"]) == (1, 0, False)
+
+
+async def test_list_ended_meetings_newest_first_and_team_scoped(api, conn):
+    res = await api.get("/api/teams/team_lead/meetings", headers=as_user("u5"))
+    assert res.status_code == 200
+    ids = [m["id"] for m in res.json()]
+    assert sorted(ids) == ["mt1", "mt2"]
+    ended = [m["ended_at"] for m in res.json()]
+    assert ended == sorted(ended, reverse=True)
+    assert (await api.get("/api/teams/team_lead/meetings", headers=as_user("u6"))).status_code == 403

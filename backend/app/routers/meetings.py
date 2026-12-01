@@ -3,7 +3,7 @@ from fastapi import APIRouter, Depends, Response
 
 from app.core.db import get_conn
 from app.deps import check_team_access, get_current_user, meeting_reader, team_reader, team_writer
-from app.schemas import AdvanceIn, MeetingState, MeetingSummary, RatingIn, SpeedIn
+from app.schemas import AdvanceIn, EndedMeeting, MeetingState, MeetingSummary, RatingIn, SpeedIn
 from app.services import meetings as meetings_service
 
 router = APIRouter(prefix="/api", tags=["meetings"])
@@ -105,6 +105,19 @@ async def end(
     conn=Depends(get_conn),
 ):
     return await meetings_service.end(conn, meeting, user)
+
+
+@router.get(
+    "/teams/{team_id}/meetings",
+    response_model=list[EndedMeeting],
+    summary="The team's ended meetings, newest first",
+)
+async def ended(
+    team_id: str,
+    user=Depends(team_reader),
+    conn=Depends(get_conn),
+):
+    return await meetings_service.list_ended(conn, team_id)
 
 
 @router.get(

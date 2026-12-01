@@ -21,9 +21,10 @@ import {
 } from "@/components/team/scorecard-section";
 import { TeamShell } from "@/components/team/team-page";
 import { Button } from "@/components/ui/button";
-import { SECTION_LABEL, shortDate, teamSlug } from "@/lib/format";
+import { SECTION_LABEL, companyDate, shortDate, teamSlug } from "@/lib/format";
 import {
   useActiveMeeting,
+  useEndedMeetings,
   useIssues,
   useMeetingSummary,
   useMeetingWrite,
@@ -111,6 +112,7 @@ function Meeting({
           </Button>
         )}
         {error}
+        {!lastId && <PastMeetings teamId={team.id} />}
       </>
     );
   }
@@ -534,6 +536,44 @@ function Conclude({
   );
 }
 
+/** Ended meetings, newest first; pick one to read its stored summary. */
+function PastMeetings({ teamId }: { teamId: string }) {
+  const ended = useEndedMeetings(teamId);
+  const [openId, setOpenId] = useState<string | null>(null);
+
+  if (!ended.data?.length) return null;
+  return (
+    <section className="space-y-4">
+      <div className="space-y-2">
+        <h2 className="text-lg font-semibold">Past meetings</h2>
+        <div
+          role="group"
+          aria-label="Past meetings"
+          className="flex flex-wrap gap-2"
+        >
+          {ended.data.map((m) => (
+            <Button
+              key={m.id}
+              size="sm"
+              variant={openId === m.id ? "default" : "outline"}
+              aria-pressed={openId === m.id}
+              onClick={() => setOpenId(openId === m.id ? null : m.id)}
+            >
+              {companyDate(m.ended_at)}
+            </Button>
+          ))}
+        </div>
+        {!openId && (
+          <p className="text-sm text-muted-foreground">
+            Select a meeting to see its summary.
+          </p>
+        )}
+      </div>
+      {openId && <MeetingSummaryView teamId={teamId} meetingId={openId} />}
+    </section>
+  );
+}
+
 /** The stored summary. It holds ids only, so names come from queries this team page already uses. */
 function MeetingSummaryView({
   teamId,
@@ -570,7 +610,7 @@ function MeetingSummaryView({
     pending: "bg-muted text-muted-foreground",
   };
   const stat = (label: string, value: string | number) => (
-    <div className="rounded-lg border p-4">
+    <div className="rounded-lg border bg-background p-4">
       <p className="text-xs text-muted-foreground">{label}</p>
       <p className="text-3xl font-semibold tabular-nums">{value}</p>
     </div>
@@ -582,7 +622,7 @@ function MeetingSummaryView({
   );
 
   return (
-    <section className="space-y-6 rounded-lg border p-5">
+    <section className="space-y-6 rounded-lg border bg-muted/60 p-5">
       <div>
         <h2 className="text-lg font-semibold">Meeting summary</h2>
         <p className="mt-2 flex flex-wrap items-center gap-2 text-sm">
@@ -612,7 +652,7 @@ function MeetingSummaryView({
           <h3 className="text-sm font-semibold">
             Scorecard · week of {shortDate(s.scorecard_week)}
           </h3>
-          <ul className="divide-y rounded-lg border text-sm">
+          <ul className="divide-y rounded-lg border bg-background text-sm">
             {Object.entries(s.measurable_status).map(([id, status]) => (
               <li
                 key={id}
@@ -633,7 +673,7 @@ function MeetingSummaryView({
           {s.issues_solved.length === 0 ? (
             empty("No Issues were solved.")
           ) : (
-            <ul className="divide-y rounded-lg border text-sm">
+            <ul className="divide-y rounded-lg border bg-background text-sm">
               {s.issues_solved.map((id) => (
                 <li key={id} className="px-3 py-2">
                   {nameOf(solved.data, id)}
@@ -647,7 +687,7 @@ function MeetingSummaryView({
           {s.todos_created.length === 0 ? (
             empty("No To-Dos were created.")
           ) : (
-            <ul className="divide-y rounded-lg border text-sm">
+            <ul className="divide-y rounded-lg border bg-background text-sm">
               {s.todos_created.map((id) => (
                 <li key={id} className="px-3 py-2">
                   {nameOf(todos.data?.todos, id)}

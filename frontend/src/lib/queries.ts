@@ -7,6 +7,7 @@ import { useUserId } from "@/lib/session";
 import type {
   Issue,
   MeetingState,
+  EndedMeeting,
   MeetingSummary,
   Me,
   Member,
@@ -241,6 +242,15 @@ export function useMeetingWrite(teamId: string) {
       if (state !== undefined)
         client.setQueryData([userId, "/meeting", teamId], state);
     },
+  });
+}
+
+export function useEndedMeetings(teamId: string) {
+  const userId = useUserId();
+  return useQuery({
+    queryKey: [userId, "/meetings", teamId],
+    queryFn: () => apiGet<EndedMeeting[]>(`/teams/${teamId}/meetings`),
+    enabled: Boolean(userId),
   });
 }
 

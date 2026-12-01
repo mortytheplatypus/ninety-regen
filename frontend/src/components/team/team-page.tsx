@@ -115,7 +115,9 @@ function TeamContent({ team, canEdit }: { team: TeamRef; canEdit: boolean }) {
             {t.id === "todos" && (
               <TodosSection teamId={team.id} canEdit={canEdit} />
             )}
-            {t.id === "rocks" && <RocksSection teamId={team.id} canEdit={canEdit} />}
+            {t.id === "rocks" && (
+              <RocksSection teamId={team.id} canEdit={canEdit} />
+            )}
           </div>
         ))}
       </div>
@@ -157,26 +159,35 @@ function MeetingBanner({
       </p>
     );
   }
-  if (!canEdit || meeting.isPending) return null;
+  if (meeting.isPending) return null;
   return (
-    <>
-      <Button
-        size="sm"
-        disabled={write.isPending}
-        onClick={() =>
-          write.mutate(
-            { kind: "start" },
-            { onSuccess: () => router.push(meetingPath) },
-          )
-        }
+    <div className="flex flex-wrap items-center gap-3">
+      {canEdit && (
+        <Button
+          size="sm"
+          disabled={write.isPending}
+          onClick={() =>
+            write.mutate(
+              { kind: "start" },
+              { onSuccess: () => router.push(meetingPath) },
+            )
+          }
+        >
+          <Play /> Start Level 10 Meeting
+        </Button>
+      )}
+      {/* With no meeting running, the meeting page lists the past ones. */}
+      <Link
+        href={meetingPath}
+        className="text-sm font-medium underline underline-offset-2"
       >
-        <Play /> Start Level 10 Meeting
-      </Button>
+        Past meetings
+      </Link>
       {write.isError && (
         <p role="alert" className="text-sm text-destructive">
           Couldn&apos;t start the meeting: {write.error.message}
         </p>
       )}
-    </>
+    </div>
   );
 }

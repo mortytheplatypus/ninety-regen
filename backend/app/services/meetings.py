@@ -65,6 +65,12 @@ async def active_state(conn, team_id: str) -> dict | None:
     return MeetingState(**await meeting_state(conn, meeting_id)).model_dump(mode="json") if meeting_id else None
 
 
+async def list_ended(conn, team_id: str) -> list[dict]:
+    """The team's ended meetings, newest first."""
+
+    return [dict(r) for r in await meetings_repo.list_ended(conn, team_id)]
+
+
 async def publish_meeting(conn, team_id: str, **extra) -> dict | None:
     """Push the team's current meeting state to every open socket. Returns that state."""
 

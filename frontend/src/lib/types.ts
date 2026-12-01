@@ -146,6 +146,12 @@ export interface MeetingState {
   new_todos: { id: string; title: string; owner_name: string }[];
 }
 
+export interface EndedMeeting {
+  id: string;
+  started_at: string;
+  ended_at: string;
+}
+
 export interface MeetingSummary {
   scorecard_week: string;
   measurable_status: Record<string, MeasurableStatus>;
