@@ -95,13 +95,12 @@ function Meeting({
     return (
       <>
         {title}
-        {lastId ? (
-          <MeetingSummaryView teamId={team.id} meetingId={lastId} />
-        ) : (
+        {!lastId && (
           <p className="text-sm text-muted-foreground">
             No meeting is running for this team.
           </p>
         )}
+        <PastMeetings teamId={team.id} initialOpenId={lastId} />
         {canEdit && !lastId && (
           <Button
             size="sm"
@@ -112,7 +111,6 @@ function Meeting({
           </Button>
         )}
         {error}
-        {!lastId && <PastMeetings teamId={team.id} />}
       </>
     );
   }
@@ -537,11 +535,17 @@ function Conclude({
 }
 
 /** Ended meetings, newest first; pick one to read its stored summary. */
-function PastMeetings({ teamId }: { teamId: string }) {
+function PastMeetings({
+  teamId,
+  initialOpenId,
+}: {
+  teamId: string;
+  initialOpenId: string | null;
+}) {
   const ended = useEndedMeetings(teamId);
-  const [openId, setOpenId] = useState<string | null>(null);
+  const [openId, setOpenId] = useState<string | null>(initialOpenId);
 
-  if (!ended.data?.length) return null;
+  if (!ended.data?.length && !openId) return null;
   return (
     <section className="space-y-4">
       <div className="space-y-2">
@@ -551,7 +555,7 @@ function PastMeetings({ teamId }: { teamId: string }) {
           aria-label="Past meetings"
           className="flex flex-wrap gap-2"
         >
-          {ended.data.map((m) => (
+          {ended.data?.map((m) => (
             <Button
               key={m.id}
               size="sm"

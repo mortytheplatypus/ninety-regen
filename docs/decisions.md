@@ -76,7 +76,7 @@ No locks, no check-then-insert. Tested with a real connection pool.
 **Deliberate deviation:** Issues from an off-track Rock or an unfinished To-Do have **no** uniqueness rule.
 
 - A big goal is usually solved as several smaller Issues, and a late To-Do can have several causes.
-- The server still checks the source qualifies (Rock off track, To-Do not done).
+- The server still checks the source qualifies (Rock off track, To-Do not done). The To-Dos list hides a To-Do once an Issue exists for it, so the UI makes one Issue per To-Do; the API does not enforce that.
 - If one Issue per source is wanted, it is one partial unique index per column.
 
 ## Past summaries stay unchanged

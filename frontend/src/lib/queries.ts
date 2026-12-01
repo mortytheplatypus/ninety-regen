@@ -99,9 +99,17 @@ export function useIssueWrite(teamId: string) {
             note: action.note,
           });
         case "fromRock": // an off-track Rock can have several smaller Issues
-          return apiSend("POST", `/teams/${teamId}/rocks/${action.rockId}/issues`, action.title ? { title: action.title } : undefined);
+          return apiSend(
+            "POST",
+            `/teams/${teamId}/rocks/${action.rockId}/issues`,
+            action.title ? { title: action.title } : undefined,
+          );
         case "fromTodo": // a To-Do that isn't done
-          return apiSend("POST", `/todos/${action.todoId}/issues`, action.title ? { title: action.title } : undefined);
+          return apiSend(
+            "POST",
+            `/todos/${action.todoId}/issues`,
+            action.title ? { title: action.title } : undefined,
+          );
         case "fromCell": // Make it an Issue: the server returns the cell's unsolved Issue if it already has one
           return apiSend(
             "POST",
@@ -238,9 +246,12 @@ export function useMeetingWrite(teamId: string) {
           return undefined;
       }
     },
-    onSuccess: (state) => {
+    onSuccess: (state, action) => {
       if (state !== undefined)
         client.setQueryData([userId, "/meeting", teamId], state);
+      // the ended meeting joins the Past meetings list
+      if (action.kind === "end")
+        client.invalidateQueries({ queryKey: [userId, "/meetings", teamId] });
     },
   });
 }

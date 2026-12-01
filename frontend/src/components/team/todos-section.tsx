@@ -6,7 +6,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 
 import { companyDate, shortDate } from "@/lib/format";
-import { useIssueWrite, useTodos, useTodoWrite } from "@/lib/queries";
+import { useIssues, useIssueWrite, useTodos, useTodoWrite } from "@/lib/queries";
 import type { Todo, TodoList } from "@/lib/types";
 
 import { MakeIssueDialog } from "./make-issue-dialog";
@@ -16,13 +16,18 @@ export function TodosSection({ teamId, canEdit }: { teamId: string; canEdit: boo
   const query = useTodos(teamId);
   const write = useTodoWrite(teamId);
   const makeIssue = useIssueWrite(teamId);
+  // A To-Do that became an Issue (open or solved) leaves this list; the Issue carries it from here.
+  const open = useIssues(teamId, "open");
+  const solved = useIssues(teamId, "solved");
+  const issued = new Set([...(open.data ?? []), ...(solved.data ?? [])].map((i) => i.source_todo?.todo_id));
+  const todos = query.data?.todos.filter((t) => !issued.has(t.id));
   const [target, setTarget] = useState<Todo | null>(null);
   const toggling = write.isPending && write.variables.kind === "done" ? write.variables : undefined;
   return (
     <SectionCard tone="todos" icon={ListChecks} title="To-Dos" aside={query.data && <CompletionNote data={query.data} />}>
       <MakeIssueDialog
         defaultTitle={target && `To-Do not done: ${target.title}`}
-        description="Why isn't it done? Name the problem; you can make several Issues from one To-Do."
+        description="Why isn't it done? Name the problem. The To-Do then moves to the Issues tab."
         onClose={() => setTarget(null)}
         onCreate={(title) => {
           if (target) makeIssue.mutate({ kind: "fromTodo", todoId: target.id, title });
@@ -41,10 +46,10 @@ export function TodosSection({ teamId, canEdit }: { teamId: string; canEdit: boo
       )}
       {query.isPending && <p className="text-sm">Loading…</p>}
       {query.isError && <p className="text-sm text-destructive">Couldn&apos;t load To-Dos: {query.error.message}</p>}
-      {query.data?.todos.length === 0 && <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">No To-Dos.</p>}
-      {query.data && query.data.todos.length > 0 && (
+      {todos?.length === 0 && <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">No To-Dos.</p>}
+      {todos && todos.length > 0 && (
         <ul className="space-y-2">
-          {query.data.todos.map((todo) => (
+          {todos.map((todo) => (
             <TodoRow
               key={todo.id}
               todo={todo}
