@@ -1,18 +1,10 @@
 """Issue writes (brief 2.5): create, set priority, solve."""
-from uuid import uuid4
+from fastapi import APIRouter, Depends, Response
 
-from fastapi import APIRouter, Depends, HTTPException, Response
-
-from app.queries import QUERY
-from app.routers.schemas import Created, IssueIn, IssuePriorityIn, MakeIssueIn, SolveIn
-from app.core.clock import clock
 from app.db import get_conn
 from app.deps import get_current_user, issue_writer, team_writer, todo_writer
-from app.realtime import publish_changed
-from app.repo import load_team
-from app.rules.business import rock_status
-from app.rules.constants import OFF_TRACK
-from app.rules.time import company_today
+from app.routers.schemas import Created, IssueIn, IssuePriorityIn, MakeIssueIn, SolveIn
+from app.services import issues as issues_service
 
 router = APIRouter(prefix="/api", tags=["issues"])
 
@@ -29,13 +21,7 @@ async def create_issue(
     user=Depends(team_writer),
     conn=Depends(get_conn),
 ):
-    issue_id = str(uuid4())
-
-    await conn.execute(QUERY.ISSUES.INSERT, issue_id, team_id, body.title, user["id"], body.priority, clock.now())
-
-    await publish_changed(team_id, "issues")
-
-    return {"id": issue_id}
+    return {"id": await issues_service.create(conn, team_id, user["id"], body.title, body.priority)}
 
 
 @router.post(
@@ -51,33 +37,7 @@ async def make_rock_issue(
     user=Depends(team_writer),
     conn=Depends(get_conn),
 ):
-    data = await load_team(conn, team_id)
-
-    rock = next((r for r in data["rocks"] if r["id"] == rock_id), None)
-
-    if rock is None:
-        raise HTTPException(404, "rock not found")
-
-    milestones = [m for m in data["milestones"] if m["rock_id"] == rock_id]
-
-    if rock_status(rock["status"], milestones, company_today(clock.now())) != OFF_TRACK:
-        raise HTTPException(409, "only an off-track Rock can be made an Issue")
-
-    issue_id = str(uuid4())
-
-    await conn.execute(
-        QUERY.ISSUES.INSERT_FROM_ROCK,
-        issue_id,
-        team_id,
-        (body and body.title) or f"{rock['title']} – off track",
-        user["id"],
-        clock.now(),
-        rock_id,
-    )
-
-    await publish_changed(team_id, "issues")
-
-    return {"id": issue_id}
+    return {"id": await issues_service.make_from_rock(conn, team_id, rock_id, user["id"], body and body.title)}
 
 
 @router.post(
@@ -92,26 +52,7 @@ async def make_todo_issue(
     user=Depends(get_current_user),
     conn=Depends(get_conn),
 ):
-    row = await conn.fetchrow(QUERY.ISSUES.TODO_TITLE_AND_DONE, todo["id"])
-
-    if row["done_at"] is not None:
-        raise HTTPException(409, "only a To-Do that isn't done can be made an Issue")
-
-    issue_id = str(uuid4())
-
-    await conn.execute(
-        QUERY.ISSUES.INSERT_FROM_TODO,
-        issue_id,
-        todo["team_id"],
-        (body and body.title) or f"To-Do not done: {row['title']}",
-        user["id"],
-        clock.now(),
-        todo["id"],
-    )
-
-    await publish_changed(todo["team_id"], "issues")
-
-    return {"id": issue_id}
+    return {"id": await issues_service.make_from_todo(conn, todo, user["id"], body and body.title)}
 
 
 @router.patch(
@@ -125,10 +66,7 @@ async def set_priority(
     issue=Depends(issue_writer),
     conn=Depends(get_conn),
 ):
-    if not await conn.fetchval(QUERY.ISSUES.SET_PRIORITY, issue["id"], body.priority):
-        raise HTTPException(409, "issue is already solved")
-
-    await publish_changed(issue["team_id"], "issues")
+    await issues_service.set_priority(conn, issue, body.priority)
 
 
 @router.post(
@@ -142,7 +80,4 @@ async def solve(
     issue=Depends(issue_writer),
     conn=Depends(get_conn),
 ):
-    if not await conn.fetchval(QUERY.ISSUES.SOLVE, issue["id"], clock.now(), body.note):
-        raise HTTPException(409, "issue is already solved")
-
-    await publish_changed(issue["team_id"], "issues", "scorecard")  # a solved Issue frees its Scorecard cell
+    await issues_service.solve(conn, issue, body.note)
