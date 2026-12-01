@@ -4,8 +4,6 @@ from collections import defaultdict
 
 from fastapi import WebSocket
 
-# shortcut: in-process hub, so it only reaches sockets on this one uvicorn worker; for several workers or hosts,
-# fan out through Postgres LISTEN/NOTIFY (or Redis pub/sub) instead.
 sockets: dict[str, set[WebSocket]] = defaultdict(set)
 
 
@@ -13,7 +11,8 @@ async def publish(team_id: str, event: dict) -> None:
     for ws in list(sockets[team_id]):
         try:
             await ws.send_json(event)
-        except Exception:  # closed mid-send: forget it; the client reconnects and gets fresh state
+        except Exception:  
+            # closed mid-send: forget it; the client reconnects and gets fresh state
             sockets[team_id].discard(ws)
 
 

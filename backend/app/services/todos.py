@@ -4,7 +4,7 @@ from uuid import uuid4
 
 from app.core.clock import clock
 from app.errors import ErrorKind, ServiceError
-from app.realtime import publish_changed
+from app.core.realtime import publish_changed
 from app.repositories import todos as todos_repo
 from app.services.meetings import publish_meeting
 from app.rules.constants import TODO_DUE_DAYS

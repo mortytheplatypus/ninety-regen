@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 import asyncpg
 
 from app.core.clock import clock
-from app.db import PG_DSN
+from app.core.db import PG_DSN
 from app.repositories.teams import list_ids, load_team
 from app.rules.business import (
     is_overdue, issue_order, measurable_status, meeting_summary, rock_progress, rock_status, todo_completion,

@@ -3,7 +3,7 @@ from datetime import date
 
 from fastapi import APIRouter, Depends, Response
 
-from app.db import get_conn
+from app.core.db import get_conn
 from app.deps import team_writer
 from app.schemas import Created, MakeIssueIn, ScoreIn
 from app.services import scorecard as scorecard_service

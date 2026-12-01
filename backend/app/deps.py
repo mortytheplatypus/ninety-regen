@@ -6,7 +6,7 @@ from starlette.requests import HTTPConnection
 
 from app.auth import COOKIE, user_id_from_token
 from app.core.config import CORS_ORIGINS
-from app.db import get_conn
+from app.core.db import get_conn
 from app.repositories import issues as issues_repo
 from app.repositories import meetings as meetings_repo
 from app.repositories import teams as teams_repo

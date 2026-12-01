@@ -1,7 +1,7 @@
 """To-Do writes (brief 2.5): add one to an Issue, mark done, undo."""
 from fastapi import APIRouter, Depends, Response
 
-from app.db import get_conn
+from app.core.db import get_conn
 from app.deps import issue_writer, todo_writer
 from app.schemas import Created, TodoIn
 from app.services import todos as todos_service

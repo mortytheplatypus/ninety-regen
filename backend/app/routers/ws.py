@@ -3,7 +3,7 @@ from fastapi import APIRouter, HTTPException, WebSocket, WebSocketDisconnect
 
 from app.services.meetings import active_state
 from app.deps import check_team_access, get_current_user, origin_allowed
-from app.realtime import sockets
+from app.core.realtime import sockets
 
 router = APIRouter()
 

@@ -5,7 +5,7 @@ from uuid import uuid4
 
 from app.core.clock import clock
 from app.errors import ErrorKind, ServiceError
-from app.realtime import publish
+from app.core.realtime import publish
 from app.report import summary_json
 from app.repositories.teams import load_team
 from app.repositories import meetings as meetings_repo

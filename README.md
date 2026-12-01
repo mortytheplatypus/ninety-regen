@@ -36,9 +36,11 @@ Prints every 2.6 value for a freshly seeded database as JSON, computed from the 
 
 ## Layout
 
+- `backend/app/routers/`: thin HTTP endpoints (teams reads, scorecard, issues, todos, meetings, auth, ws). They parse the request and call a service.
+- `backend/app/services/`: business logic per area; applies the rules, calls repositories, publishes live updates. Raises `ServiceError` (`app/errors.py`), never `HTTPException`.
+- `backend/app/repositories/`: all database access; the SQL strings live in `app/queries.py` as `QUERY.<AREA>.<NAME>`. `repositories/teams.py` turns DB rows into the shapes the rules consume (`report.py` and the API both use it).
 - `backend/app/rules/`: pure business rules (time, status, completion, Rocks, Issue order, rating). "Now" is always passed in.
-- `backend/app/repo.py`: DB rows into the shapes the rules consume. `report.py` and the API both use it.
-- `backend/app/routers/`: routers (teams reads, scorecard, issues, todos, meetings, auth, ws); `deps.py` holds the access policy.
+- `backend/app/core/`: config, clock, DB pool, WebSocket hub. `app/deps.py` holds the access policy; `app/schemas.py` the request/response models.
 - `frontend/src/components/team|meeting/`: the Team and Meeting pages. Decisions: [docs/decisions.md](docs/decisions.md).
 
 ## Assumptions

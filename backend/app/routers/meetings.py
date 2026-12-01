@@ -1,7 +1,7 @@
 """Level 10 Meeting endpoints (brief 2.5): thin HTTP over services/meetings."""
 from fastapi import APIRouter, Depends, Response
 
-from app.db import get_conn
+from app.core.db import get_conn
 from app.deps import check_team_access, get_current_user, meeting_reader, team_reader, team_writer
 from app.schemas import AdvanceIn, MeetingState, MeetingSummary, RatingIn, SpeedIn
 from app.services import meetings as meetings_service

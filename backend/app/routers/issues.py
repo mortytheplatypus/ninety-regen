@@ -1,7 +1,7 @@
 """Issue writes (brief 2.5): create, set priority, solve."""
 from fastapi import APIRouter, Depends, Response
 
-from app.db import get_conn
+from app.core.db import get_conn
 from app.deps import get_current_user, issue_writer, team_writer, todo_writer
 from app.schemas import Created, IssueIn, IssuePriorityIn, MakeIssueIn, SolveIn
 from app.services import issues as issues_service

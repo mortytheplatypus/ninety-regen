@@ -4,7 +4,7 @@ from uuid import uuid4
 
 from app.core.clock import clock
 from app.errors import ErrorKind, ServiceError
-from app.realtime import publish_changed
+from app.core.realtime import publish_changed
 from app.repositories.teams import goal_from_row
 from app.repositories import scorecard as scorecard_repo
 from app.rules.business import measurable_status

@@ -3,7 +3,7 @@ from uuid import uuid4
 
 from app.core.clock import clock
 from app.errors import ErrorKind, ServiceError
-from app.realtime import publish_changed
+from app.core.realtime import publish_changed
 from app.repositories.teams import load_team
 from app.repositories import issues as issues_repo
 from app.rules.business import rock_status

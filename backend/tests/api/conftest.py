@@ -5,7 +5,7 @@ import pytest
 from fastapi.testclient import TestClient
 from httpx import ASGITransport, AsyncClient
 
-from app.db import get_conn
+from app.core.db import get_conn
 from app.main import app
 from tests.conftest import _run_on, reset_test_db
 
@@ -41,7 +41,7 @@ async def live_api(test_db):
 def live_client(test_db, monkeypatch):
     """Sync TestClient running the real app (lifespan and pool) on the test DB; supports websockets.
     Writes commit, so the DB is reset to the seed afterwards."""
-    monkeypatch.setattr("app.db.PG_DSN", test_db)  # the lifespan's pool opens on the test DB
+    monkeypatch.setattr("app.core.db.PG_DSN", test_db)  # the lifespan's pool opens on the test DB
     with TestClient(app) as client:
         yield client
     asyncio.run(_run_on(test_db, reset_test_db))

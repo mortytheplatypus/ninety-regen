@@ -3,7 +3,7 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends
 
-from app.db import get_conn
+from app.core.db import get_conn
 from app.deps import get_current_user, team_reader
 from app.schemas import Issue, Me, Member, Rock, Scorecard, TodoList
 from app.services import teams as teams_service

@@ -15,7 +15,7 @@ os.environ.update(APP_CLOCK="frozen", APP_NOW="2026-11-11T15:00:00Z")
 os.environ.setdefault("JWT_SECRET", "test-only-secret")
 
 from app.core.config import DB_NAME
-from app.db import PG_DSN
+from app.core.db import PG_DSN
 from seed.load import SEED_FILE, load
 
 # Tests never touch the dev DB: they run on its `_test` twin, so browser edits can't break them.

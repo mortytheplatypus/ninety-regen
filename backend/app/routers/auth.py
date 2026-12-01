@@ -2,7 +2,7 @@
 from fastapi import APIRouter, Depends, Response
 
 from app.auth import COOKIE, TOKEN_TTL_SECONDS
-from app.db import get_conn
+from app.core.db import get_conn
 from app.schemas import LoginIn, LoginOut
 from app.services import auth as auth_service
 
