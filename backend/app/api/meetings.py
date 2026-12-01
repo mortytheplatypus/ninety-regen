@@ -71,8 +71,12 @@ def _require_facilitator(meeting: dict, user: dict) -> None:
         raise HTTPException(403, "only the facilitator can do this")
 
 
-@router.post("/teams/{team_id}/meetings", status_code=201, response_model=MeetingState,
-             summary="Start the team's meeting; the caller becomes facilitator and first attendee")
+@router.post(
+    "/teams/{team_id}/meetings",
+    status_code=201,
+    response_model=MeetingState,
+    summary="Start the team's meeting; the caller becomes facilitator and first attendee",
+)
 async def start(team_id: str, user=Depends(team_writer), conn=Depends(get_conn)):
     meeting_id, now = str(uuid4()), clock.now()
     try:
@@ -86,22 +90,31 @@ async def start(team_id: str, user=Depends(team_writer), conn=Depends(get_conn))
     return await publish_meeting(conn, team_id)
 
 
-@router.get("/teams/{team_id}/meetings/active", response_model=MeetingState | None,
-            summary="The team's active meeting, or null")
+@router.get(
+    "/teams/{team_id}/meetings/active",
+    response_model=MeetingState | None,
+    summary="The team's active meeting, or null",
+)
 async def active(team_id: str, user=Depends(team_reader), conn=Depends(get_conn)):
     return await active_state(conn, team_id)
 
 
-@router.post("/meetings/{meeting_id}/join", response_model=MeetingState,
-             summary="Join as an attendee (anyone who can read the team; idempotent)")
+@router.post(
+    "/meetings/{meeting_id}/join",
+    response_model=MeetingState,
+    summary="Join as an attendee (anyone who can read the team; idempotent)",
+)
 async def join(meeting=Depends(meeting_reader), user=Depends(get_current_user), conn=Depends(get_conn)):
     _require_active(meeting)
     await conn.execute("INSERT INTO meeting_attendees VALUES ($1, $2) ON CONFLICT DO NOTHING", meeting["id"], user["id"])
     return await publish_meeting(conn, meeting["team_id"])
 
 
-@router.post("/meetings/{meeting_id}/advance", response_model=MeetingState,
-             summary="Facilitator moves to a section (any order); its timer restarts")
+@router.post(
+    "/meetings/{meeting_id}/advance",
+    response_model=MeetingState,
+    summary="Facilitator moves to a section (any order); its timer restarts",
+)
 async def advance(body: AdvanceIn, meeting=Depends(meeting_reader), user=Depends(get_current_user),
                   conn=Depends(get_conn)):
     _require_facilitator(meeting, user)
@@ -114,8 +127,11 @@ async def advance(body: AdvanceIn, meeting=Depends(meeting_reader), user=Depends
     return await publish_meeting(conn, meeting["team_id"])
 
 
-@router.post("/meetings/{meeting_id}/speed", response_model=MeetingState,
-             summary="Facilitator sets the timer speed (demo); the timer keeps its reading and changes rate")
+@router.post(
+    "/meetings/{meeting_id}/speed",
+    response_model=MeetingState,
+    summary="Facilitator sets the timer speed (demo); the timer keeps its reading and changes rate",
+)
 async def set_speed(body: SpeedIn, meeting=Depends(meeting_reader), user=Depends(get_current_user),
                     conn=Depends(get_conn)):
     _require_facilitator(meeting, user)
@@ -126,8 +142,12 @@ async def set_speed(body: SpeedIn, meeting=Depends(meeting_reader), user=Depends
     return await publish_meeting(conn, meeting["team_id"])
 
 
-@router.put("/meetings/{meeting_id}/rating", status_code=204, response_class=Response,
-            summary="Rate 1-10 during Conclude (attending Admins and Team Members; can change until the end)")
+@router.put(
+    "/meetings/{meeting_id}/rating",
+    status_code=204,
+    response_class=Response,
+    summary="Rate 1-10 during Conclude (attending Admins and Team Members; can change until the end)",
+)
 async def rate(body: RatingIn, meeting=Depends(meeting_reader), user=Depends(get_current_user), conn=Depends(get_conn)):
     await check_team_access(conn, user, meeting["team_id"], write=True)  # observers can't rate
     if not await conn.fetchval("SELECT 1 FROM meeting_attendees WHERE meeting_id = $1 AND user_id = $2",
@@ -142,8 +162,11 @@ async def rate(body: RatingIn, meeting=Depends(meeting_reader), user=Depends(get
     await publish_meeting(conn, meeting["team_id"])
 
 
-@router.post("/meetings/{meeting_id}/end", response_model=MeetingSummary,
-             summary="Facilitator ends the meeting; its summary is computed once and stored")
+@router.post(
+    "/meetings/{meeting_id}/end",
+    response_model=MeetingSummary,
+    summary="Facilitator ends the meeting; its summary is computed once and stored",
+)
 async def end(meeting=Depends(meeting_reader), user=Depends(get_current_user), conn=Depends(get_conn)):
     _require_facilitator(meeting, user)
     async with conn.transaction():
@@ -160,7 +183,11 @@ async def end(meeting=Depends(meeting_reader), user=Depends(get_current_user), c
     return summary
 
 
-@router.get("/meetings/{meeting_id}/summary", response_model=MeetingSummary, summary="An ended meeting's stored summary")
+@router.get(
+    "/meetings/{meeting_id}/summary",
+    response_model=MeetingSummary,
+    summary="An ended meeting's stored summary",
+)
 async def summary(meeting=Depends(meeting_reader)):
     if meeting["summary"] is None:
         raise HTTPException(409, "meeting has no summary yet")

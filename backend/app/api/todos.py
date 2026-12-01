@@ -16,8 +16,12 @@ from app.rules.time import company_today
 router = APIRouter(prefix="/api", tags=["todos"])
 
 
-@router.post("/issues/{issue_id}/todos", status_code=201, response_model=Created,
-             summary="Add a To-Do linked to an Issue, due in 7 days (company calendar)")
+@router.post(
+    "/issues/{issue_id}/todos",
+    status_code=201,
+    response_model=Created,
+    summary="Add a To-Do linked to an Issue, due in 7 days (company calendar)",
+)
 async def create_todo(body: TodoIn, issue=Depends(issue_writer), conn=Depends(get_conn)):
     owner_ok = await conn.fetchval(
         "SELECT 1 FROM users u JOIN team_memberships m ON m.user_id = u.id "
@@ -36,14 +40,24 @@ async def create_todo(body: TodoIn, issue=Depends(issue_writer), conn=Depends(ge
     return {"id": todo_id}
 
 
-@router.post("/todos/{todo_id}/done", status_code=204, response_class=Response, summary="Mark a To-Do done")
+@router.post(
+    "/todos/{todo_id}/done",
+    status_code=204,
+    response_class=Response,
+    summary="Mark a To-Do done",
+)
 async def mark_done(todo=Depends(todo_writer), conn=Depends(get_conn)):
     # coalesce: marking an already-done To-Do keeps its original done time
     await conn.execute("UPDATE todos SET done_at = coalesce(done_at, $2) WHERE id = $1", todo["id"], clock.now())
     await publish_changed(todo["team_id"], "todos")
 
 
-@router.delete("/todos/{todo_id}/done", status_code=204, response_class=Response, summary="Undo: mark a To-Do not done")
+@router.delete(
+    "/todos/{todo_id}/done",
+    status_code=204,
+    response_class=Response,
+    summary="Undo: mark a To-Do not done",
+)
 async def undo_done(todo=Depends(todo_writer), conn=Depends(get_conn)):
     await conn.execute("UPDATE todos SET done_at = NULL WHERE id = $1", todo["id"])
     await publish_changed(todo["team_id"], "todos")

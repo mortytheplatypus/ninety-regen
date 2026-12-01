@@ -27,7 +27,12 @@ async def _check_cell(conn, team_id: str, measurable_id: str, week: date) -> Non
         raise HTTPException(422, "week must be a Monday within the Scorecard's 13 weeks")
 
 
-@router.put(SCORE_PATH, status_code=204, response_class=Response, summary="Set a week's score (upsert)")
+@router.put(
+    SCORE_PATH,
+    status_code=204,
+    response_class=Response,
+    summary="Set a week's score (upsert)",
+)
 async def put_score(team_id: str, measurable_id: str, week: date, body: ScoreIn,
                     user=Depends(team_writer), conn=Depends(get_conn)):
     await _check_cell(conn, team_id, measurable_id, week)
@@ -38,7 +43,12 @@ async def put_score(team_id: str, measurable_id: str, week: date, body: ScoreIn,
     await publish_changed(team_id, "scorecard")
 
 
-@router.delete(SCORE_PATH, status_code=204, response_class=Response, summary="Clear a week's score")
+@router.delete(
+    SCORE_PATH,
+    status_code=204,
+    response_class=Response,
+    summary="Clear a week's score",
+)
 async def delete_score(team_id: str, measurable_id: str, week: date,
                        user=Depends(team_writer), conn=Depends(get_conn)):
     await _check_cell(conn, team_id, measurable_id, week)
@@ -47,9 +57,13 @@ async def delete_score(team_id: str, measurable_id: str, week: date,
     await publish_changed(team_id, "scorecard")
 
 
-@router.post("/teams/{team_id}/measurables/{measurable_id}/weeks/{week}/issue", response_model=Created,
-             status_code=201, responses={200: {"model": Created, "description": "The existing unsolved Issue"}},
-             summary="Make it an Issue: create an Issue for an off-track cell, or return its unsolved one")
+@router.post(
+    "/teams/{team_id}/measurables/{measurable_id}/weeks/{week}/issue",
+    response_model=Created,
+    status_code=201,
+    responses={200: {"model": Created, "description": "The existing unsolved Issue"}},
+    summary="Make it an Issue: create an Issue for an off-track cell, or return its unsolved one",
+)
 async def make_issue(team_id: str, measurable_id: str, week: date, response: Response,
                      body: MakeIssueIn | None = None, user=Depends(team_writer), conn=Depends(get_conn)):
     await _check_cell(conn, team_id, measurable_id, week)
