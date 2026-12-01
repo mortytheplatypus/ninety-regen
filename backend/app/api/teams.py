@@ -52,6 +52,7 @@ async def me(
         teams = await conn.fetch(QUERY.TEAMS.TEAMS_BY_COMPANY, user["company_id"])
     else:
         teams = await conn.fetch(QUERY.TEAMS.TEAMS_BY_MEMBER, user["id"])
+
     return {**user, "teams": [dict(t) for t in teams]}
 
 
@@ -66,6 +67,7 @@ async def members(
     conn=Depends(get_conn),
 ):
     rows = await conn.fetch(QUERY.TEAMS.TEAM_MEMBERS, team_id)
+
     return [dict(r) for r in rows]
 
 
@@ -80,22 +82,30 @@ async def scorecard(
     conn=Depends(get_conn),
 ):
     now = clock.now()
+
     data = await load_team(conn, team_id)
+
     names = await _user_names(conn, user["company_id"])
+
     weeks = last_13_weeks(now)
+
     open_issue_by_cell = {
         (i["source"]["measurable_id"], i["source"]["week_start"]): i["id"]
         for i in data["issues"] if i["source"] and i["solved_at"] is None
     }
 
     rows = []
+
     for m in data["measurables"]:
         cells = []
+
         for week in weeks:
             value = data["score_map"].get((m["id"], week))
+
             cells.append({"week": week, "value": value,
                           "status": measurable_status(m["goal"], value, week, now),
                           "open_issue_id": open_issue_by_cell.get((m["id"], week))})
+
         rows.append({**m, "owner_name": names[m["owner_id"]], "cells": cells})
 
     return {"weeks": weeks, "current_week": weeks[-1], "last_closed_week": weeks[-2], "measurables": rows}
@@ -113,19 +123,24 @@ async def issues(
     conn=Depends(get_conn),
 ):
     data = await load_team(conn, team_id)
+
     names = await _user_names(conn, user["company_id"])
+
     measurable_names = {m["id"]: m["name"] for m in data["measurables"]}
 
     if state == "open":
         by_id = {i["id"]: i for i in data["issues"]}
+
         ordered = [by_id[issue_id] for issue_id in issue_order(data["issues"])]
     else:
         ordered = sorted((i for i in data["issues"] if i["solved_at"]), key=lambda i: i["solved_at"], reverse=True)
 
     def shape(issue):
         source = issue["source"]
+
         if source:
             source = {**source, "measurable_name": measurable_names[source["measurable_id"]]}
+
         return {**issue, "owner_name": names[issue["owner_id"]], "source": source}
 
     return [shape(i) for i in ordered]
@@ -142,13 +157,19 @@ async def todos(
     conn=Depends(get_conn),
 ):
     now = clock.now()
+
     today = company_today(now)
+
     closed_week = last_closed_week(now)
+
     data = await load_team(conn, team_id)
+
     names = await _user_names(conn, user["company_id"])
+
     issue_titles = {i["id"]: i["title"] for i in data["issues"]}
 
     ordered = sorted(data["todos"], key=lambda t: (t["done_at"] is not None, t["due_date"], t["id"]))
+
     return {
         "todos": [{**t, "owner_name": names[t["owner_id"]],
                    "overdue": is_overdue(t["due_date"], t["done_at"], today),
@@ -169,19 +190,25 @@ async def rocks(
     conn=Depends(get_conn),
 ):
     today = company_today(clock.now())
+
     data = await load_team(conn, team_id)
+
     names = await _user_names(conn, user["company_id"])
 
     result = []
+
     for rock in data["rocks"]:
         if rock["quarter"] != quarter_of(today):
             continue
+
         milestones = sorted((m for m in data["milestones"] if m["rock_id"] == rock["id"]),
                             key=lambda m: (m["due_date"], m["id"]))
+
         result.append({
             **rock, "owner_name": names[rock["owner_id"]],
             "status": rock_status(rock["status"], milestones, today),
             "progress_percent": rock_progress(rock["status"], milestones),
             "milestones": [{**m, "past_due": not m["done"] and m["due_date"] < today} for m in milestones],
         })
+
     return result

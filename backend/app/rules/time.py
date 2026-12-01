@@ -25,15 +25,20 @@ def last_closed_week(now: datetime, tz: str = COMPANY_TZ) -> date:
 
 def last_13_weeks(now: datetime, tz: str = COMPANY_TZ) -> list[date]:
     cur = current_week(now, tz)
+
     return [cur - WEEK * i for i in range(12, -1, -1)]
 
 
 def week_bounds_utc(week: date, tz: str = COMPANY_TZ) -> tuple[datetime, datetime]:
     """Half-open [Monday 00:00, next Monday 00:00) in company time, as UTC.
     Date arithmetic then convert, so a DST week is 167 or 169 hours, not 168."""
+
     z = ZoneInfo(tz)
+
     start = datetime.combine(week, time(), z)
+
     end = datetime.combine(week + WEEK, time(), z)
+
     return start.astimezone(timezone.utc), end.astimezone(timezone.utc)
 
 

@@ -13,7 +13,9 @@ from app.deps import origin_allowed
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     app.state.pool = await create_pool()
+
     yield
+
     await app.state.pool.close()
 
 
@@ -33,8 +35,10 @@ async def refuse_foreign_writes(request: Request, call_next):
     """CSRF guard. CORS only stops a foreign page *reading* responses; a same-site page on another port or subdomain
     could still *send* a body-less POST (end meeting, mark done) with the cookie attached. Browsers always send
     Origin on such requests."""
+
     if request.method not in ("GET", "HEAD", "OPTIONS") and not origin_allowed(request):
         return JSONResponse({"detail": "origin not allowed"}, status_code=403)
+
     return await call_next(request)
 
 app.include_router(auth.router)

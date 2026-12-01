@@ -10,11 +10,13 @@ class Clock:
     def __init__(self, mode: str, base: datetime):
         if mode not in ("frozen", "live"):
             raise ValueError(f"APP_CLOCK must be 'frozen' or 'live', got {mode!r}")
+
         self.mode, self.base, self._t0 = mode, base, time.monotonic()
 
     def now(self) -> datetime:
         if self.mode == "frozen":
             return self.base
+
         return self.base + timedelta(seconds=time.monotonic() - self._t0)
 
 

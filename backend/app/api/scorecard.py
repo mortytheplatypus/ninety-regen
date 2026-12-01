@@ -27,8 +27,10 @@ async def _check_cell(
     week: date,
 ) -> None:
     """404 if the Measurable isn't this team's; 422 unless week is one of the 13 Mondays on the Scorecard."""
+
     if not await conn.fetchval(QUERY.SCORECARD.MEASURABLE_ON_TEAM, measurable_id, team_id):
         raise HTTPException(404, "measurable not found on this team")
+
     if week not in last_13_weeks(clock.now()):
         raise HTTPException(422, "week must be a Monday within the Scorecard's 13 weeks")
 
@@ -48,7 +50,9 @@ async def put_score(
     conn=Depends(get_conn),
 ):
     await _check_cell(conn, team_id, measurable_id, week)
+
     await conn.execute(QUERY.SCORECARD.SCORE_UPSERT, measurable_id, week, body.value)
+
     await publish_changed(team_id, "scorecard")
 
 
@@ -66,8 +70,10 @@ async def delete_score(
     conn=Depends(get_conn),
 ):
     await _check_cell(conn, team_id, measurable_id, week)
+
     # value is NOT NULL, so clearing a score means deleting its row
     await conn.execute(QUERY.SCORECARD.SCORE_DELETE, measurable_id, week)
+
     await publish_changed(team_id, "scorecard")
 
 
@@ -88,14 +94,18 @@ async def make_issue(
     conn=Depends(get_conn),
 ):
     await _check_cell(conn, team_id, measurable_id, week)
+
     m = await conn.fetchrow(QUERY.SCORECARD.MEASURABLE_GOAL, measurable_id)
+
     value = await conn.fetchval(QUERY.SCORECARD.SCORE_VALUE, measurable_id, week)
+
     # Recomputed here, never trusted from the client.
     if measurable_status(goal_from_row(m), value, week, clock.now()) != OFF_TRACK:
         raise HTTPException(409, "only an off-track cell can be made an Issue")
 
     # The caller may name the Issue; otherwise the default. (An already-open Issue for the cell is returned as is.)
     title = (body and body.title) or f"{m['name']} – week of {week.strftime('%b')} {week.day}, {week.year}"
+
     # Duplicate-free under concurrency: the partial unique index uq_open_measurable_issue allows one unsolved
     # Issue per cell. A racing insert waits for the winner's commit, then DO NOTHING; each statement here runs
     # in its own READ COMMITTED snapshot, so the follow-up SELECT sees the winner's row. Loop in case that
@@ -111,11 +121,17 @@ async def make_issue(
             measurable_id,
             week,
         )
+
         if new_id:
             await publish_changed(team_id, "scorecard", "issues")
+
             return {"id": new_id}
+
         existing = await conn.fetchval(QUERY.SCORECARD.ISSUE_OPEN_FOR_CELL, measurable_id, week)
+
         if existing:
             response.status_code = 200
+
             return {"id": existing}
+
     raise HTTPException(409, "the cell's Issue kept changing; try again")

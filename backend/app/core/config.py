@@ -12,8 +12,10 @@ COMPANY_TZ = "America/Chicago"
 
 def require_env(variable_name: str) -> str:
     value = os.getenv(variable_name)
+
     if not value:
         raise RuntimeError(f"{variable_name} is not set. Add it to .env (see .env.example).")
+
     return value
 
 DB_USER = require_env("DB_USER")

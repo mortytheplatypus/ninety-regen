@@ -29,10 +29,14 @@ async def create_todo(
     conn=Depends(get_conn),
 ):
     owner_ok = await conn.fetchval(QUERY.TODOS.OWNER_ELIGIBLE, issue["team_id"], body.owner_id, OBSERVER)
+
     if not owner_ok:
         raise HTTPException(422, "owner must be one of the team's Admins or Team Members")
+
     now = clock.now()
+
     todo_id = str(uuid4())
+
     await conn.execute(
         QUERY.TODOS.INSERT,
         todo_id,
@@ -43,8 +47,11 @@ async def create_todo(
         issue["id"],
         now,
     )
+
     await publish_changed(issue["team_id"], "todos")
+
     await publish_meeting(conn, issue["team_id"])  # Conclude lists the meeting's new To-Dos
+
     return {"id": todo_id}
 
 
@@ -60,6 +67,7 @@ async def mark_done(
 ):
     # coalesce: marking an already-done To-Do keeps its original done time
     await conn.execute(QUERY.TODOS.MARK_DONE, todo["id"], clock.now())
+
     await publish_changed(todo["team_id"], "todos")
 
 
@@ -74,4 +82,5 @@ async def undo_done(
     conn=Depends(get_conn),
 ):
     await conn.execute(QUERY.TODOS.UNDO_DONE, todo["id"])
+
     await publish_changed(todo["team_id"], "todos")

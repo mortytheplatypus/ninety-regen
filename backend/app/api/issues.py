@@ -30,8 +30,11 @@ async def create_issue(
     conn=Depends(get_conn),
 ):
     issue_id = str(uuid4())
+
     await conn.execute(QUERY.ISSUES.INSERT, issue_id, team_id, body.title, user["id"], body.priority, clock.now())
+
     await publish_changed(team_id, "issues")
+
     return {"id": issue_id}
 
 
@@ -49,14 +52,19 @@ async def make_rock_issue(
     conn=Depends(get_conn),
 ):
     data = await load_team(conn, team_id)
+
     rock = next((r for r in data["rocks"] if r["id"] == rock_id), None)
+
     if rock is None:
         raise HTTPException(404, "rock not found")
+
     milestones = [m for m in data["milestones"] if m["rock_id"] == rock_id]
-    # Recomputed here, never trusted from the client.
+
     if rock_status(rock["status"], milestones, company_today(clock.now())) != OFF_TRACK:
         raise HTTPException(409, "only an off-track Rock can be made an Issue")
+
     issue_id = str(uuid4())
+
     await conn.execute(
         QUERY.ISSUES.INSERT_FROM_ROCK,
         issue_id,
@@ -66,7 +74,9 @@ async def make_rock_issue(
         clock.now(),
         rock_id,
     )
+
     await publish_changed(team_id, "issues")
+
     return {"id": issue_id}
 
 
@@ -83,9 +93,12 @@ async def make_todo_issue(
     conn=Depends(get_conn),
 ):
     row = await conn.fetchrow(QUERY.ISSUES.TODO_TITLE_AND_DONE, todo["id"])
+
     if row["done_at"] is not None:
         raise HTTPException(409, "only a To-Do that isn't done can be made an Issue")
+
     issue_id = str(uuid4())
+
     await conn.execute(
         QUERY.ISSUES.INSERT_FROM_TODO,
         issue_id,
@@ -95,7 +108,9 @@ async def make_todo_issue(
         clock.now(),
         todo["id"],
     )
+
     await publish_changed(todo["team_id"], "issues")
+
     return {"id": issue_id}
 
 
@@ -112,6 +127,7 @@ async def set_priority(
 ):
     if not await conn.fetchval(QUERY.ISSUES.SET_PRIORITY, issue["id"], body.priority):
         raise HTTPException(409, "issue is already solved")
+
     await publish_changed(issue["team_id"], "issues")
 
 
@@ -126,7 +142,7 @@ async def solve(
     issue=Depends(issue_writer),
     conn=Depends(get_conn),
 ):
-    # the WHERE makes a concurrent second solve a 409 too, not a silent overwrite
     if not await conn.fetchval(QUERY.ISSUES.SOLVE, issue["id"], clock.now(), body.note):
         raise HTTPException(409, "issue is already solved")
+
     await publish_changed(issue["team_id"], "issues", "scorecard")  # a solved Issue frees its Scorecard cell

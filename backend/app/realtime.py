@@ -19,4 +19,5 @@ async def publish(team_id: str, event: dict) -> None:
 
 async def publish_changed(team_id: str, *resources: str) -> None:
     """Tell the team's screens which Team page sections to refetch."""
+
     await publish(team_id, {"type": "changed", "resources": list(resources)})
