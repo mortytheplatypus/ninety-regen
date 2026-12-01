@@ -50,7 +50,7 @@ export function TodosSection({ teamId, canEdit }: { teamId: string; canEdit: boo
               todo={todo}
               canEdit={canEdit}
               pending={toggling?.todoId === todo.id ? toggling.done : undefined}
-              onMakeIssue={canEdit && !todo.done_at ? () => setTarget(todo) : undefined}
+              onMakeIssue={canEdit && todo.overdue && !todo.done_at ? () => setTarget(todo) : undefined}
               onToggle={(done) => write.mutate({ kind: "done", todoId: todo.id, done })}
             />
           ))}
@@ -90,7 +90,7 @@ function TodoRow({
   canEdit: boolean;
   pending?: boolean; // the done state being saved, shown until the list reloads
   onToggle: (done: boolean) => void;
-  onMakeIssue?: () => void; // only for a To-Do that isn't done
+  onMakeIssue?: () => void; // only for an overdue To-Do that isn't done
 }) {
   return (
     <li className={`flex items-start justify-between gap-3 rounded-lg border px-3 py-2 text-sm ${todo.overdue && !todo.done_at ? "border-red-200 bg-red-50/50" : ""}`}>

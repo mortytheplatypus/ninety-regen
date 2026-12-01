@@ -93,14 +93,14 @@ function ScorecardTable({
           <tr>
             <th
               title="A number the team tracks every week. The person under the name owns it."
-              className="sticky left-0 min-w-44 rounded-tl-md bg-primary p-2 text-left font-medium text-primary-foreground"
+              className="sticky left-0 w-44 min-w-44 max-w-44 rounded-tl-md bg-primary p-2 text-left font-medium text-primary-foreground"
             >
               Measurable
               <div className="text-[10px] font-normal text-primary-foreground/70">tracked weekly · owner</div>
             </th>
             <th
               title="The target each weekly score is compared with: meet it and the cell turns green, miss it and it turns red."
-              className="border-r-2 border-background bg-primary p-2 text-left font-medium whitespace-nowrap text-primary-foreground"
+              className="sticky left-44 border-r-2 border-background bg-primary p-2 text-left font-medium whitespace-nowrap text-primary-foreground"
             >
               Goal
               <div className="text-[10px] font-normal text-primary-foreground/70">weekly target</div>
@@ -120,11 +120,11 @@ function ScorecardTable({
         <tbody>
           {data.measurables.map((m) => (
             <tr key={m.id}>
-              <th scope="row" className="sticky left-0 border-b-2 border-background bg-muted p-2 text-left font-normal">
+              <th scope="row" className="sticky left-0 w-44 min-w-44 max-w-44 border-b-2 border-background bg-muted p-2 text-left font-normal">
                 <div className="font-semibold">{m.name}</div>
                 <div className="text-xs text-muted-foreground">{m.owner_name}</div>
               </th>
-              <td className="border-r-2 border-b-2 border-background bg-sky-50 p-2 whitespace-nowrap">
+              <td className="sticky left-44 border-r-2 border-b-2 border-background bg-sky-50 p-2 whitespace-nowrap">
                 <div className="font-medium text-sky-900 tabular-nums">{formatGoal(m.goal, m.unit)}</div>
                 <div className="text-[10px] text-sky-700">{GOAL_WORD[m.goal.type]}</div>
               </td>
