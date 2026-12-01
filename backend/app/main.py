@@ -8,6 +8,7 @@ from app.routers import auth, issues, meetings, scorecard, teams, todos, ws
 from app.core.config import CORS_ORIGINS
 from app.db import create_pool
 from app.deps import origin_allowed
+from app.errors import ServiceError, service_error_handler
 
 
 @asynccontextmanager
@@ -20,6 +21,8 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="Ninety Regen", lifespan=lifespan)
+
+app.add_exception_handler(ServiceError, service_error_handler)
 
 app.add_middleware(
     CORSMiddleware,

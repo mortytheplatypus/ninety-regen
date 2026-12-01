@@ -1,18 +1,10 @@
 """To-Do writes (brief 2.5): add one to an Issue, mark done, undo."""
-from datetime import timedelta
-from uuid import uuid4
+from fastapi import APIRouter, Depends, Response
 
-from fastapi import APIRouter, Depends, HTTPException, Response
-
-from app.queries import QUERY
-from app.routers.schemas import Created, TodoIn
-from app.core.clock import clock
 from app.db import get_conn
-from app.routers.meetings import publish_meeting
 from app.deps import issue_writer, todo_writer
-from app.realtime import publish_changed
-from app.rules.constants import OBSERVER, TODO_DUE_DAYS
-from app.rules.time import company_today
+from app.routers.schemas import Created, TodoIn
+from app.services import todos as todos_service
 
 router = APIRouter(prefix="/api", tags=["todos"])
 
@@ -28,31 +20,7 @@ async def create_todo(
     issue=Depends(issue_writer),
     conn=Depends(get_conn),
 ):
-    owner_ok = await conn.fetchval(QUERY.TODOS.OWNER_ELIGIBLE, issue["team_id"], body.owner_id, OBSERVER)
-
-    if not owner_ok:
-        raise HTTPException(422, "owner must be one of the team's Admins or Team Members")
-
-    now = clock.now()
-
-    todo_id = str(uuid4())
-
-    await conn.execute(
-        QUERY.TODOS.INSERT,
-        todo_id,
-        issue["team_id"],
-        body.title,
-        body.owner_id,
-        company_today(now) + timedelta(days=TODO_DUE_DAYS),
-        issue["id"],
-        now,
-    )
-
-    await publish_changed(issue["team_id"], "todos")
-
-    await publish_meeting(conn, issue["team_id"])  # Conclude lists the meeting's new To-Dos
-
-    return {"id": todo_id}
+    return {"id": await todos_service.create(conn, issue, body.title, body.owner_id)}
 
 
 @router.post(
@@ -65,10 +33,7 @@ async def mark_done(
     todo=Depends(todo_writer),
     conn=Depends(get_conn),
 ):
-    # coalesce: marking an already-done To-Do keeps its original done time
-    await conn.execute(QUERY.TODOS.MARK_DONE, todo["id"], clock.now())
-
-    await publish_changed(todo["team_id"], "todos")
+    await todos_service.mark_done(conn, todo)
 
 
 @router.delete(
@@ -81,6 +46,4 @@ async def undo_done(
     todo=Depends(todo_writer),
     conn=Depends(get_conn),
 ):
-    await conn.execute(QUERY.TODOS.UNDO_DONE, todo["id"])
-
-    await publish_changed(todo["team_id"], "todos")
+    await todos_service.undo_done(conn, todo)
