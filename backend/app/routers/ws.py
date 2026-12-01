@@ -1,7 +1,7 @@
 """WS /ws/teams/{team_id}: one socket per open Team or Meeting page. Server -> client only."""
 from fastapi import APIRouter, HTTPException, WebSocket, WebSocketDisconnect
 
-from app.api.meetings import active_state
+from app.routers.meetings import active_state
 from app.deps import check_team_access, get_current_user, origin_allowed
 from app.realtime import sockets
 

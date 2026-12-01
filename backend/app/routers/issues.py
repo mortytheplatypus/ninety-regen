@@ -4,7 +4,7 @@ from uuid import uuid4
 from fastapi import APIRouter, Depends, HTTPException, Response
 
 from app.queries import QUERY
-from app.api.schemas import Created, IssueIn, IssuePriorityIn, MakeIssueIn, SolveIn
+from app.routers.schemas import Created, IssueIn, IssuePriorityIn, MakeIssueIn, SolveIn
 from app.core.clock import clock
 from app.db import get_conn
 from app.deps import get_current_user, issue_writer, team_writer, todo_writer

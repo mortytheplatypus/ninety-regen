@@ -5,10 +5,10 @@ from uuid import uuid4
 from fastapi import APIRouter, Depends, HTTPException, Response
 
 from app.queries import QUERY
-from app.api.schemas import Created, TodoIn
+from app.routers.schemas import Created, TodoIn
 from app.core.clock import clock
 from app.db import get_conn
-from app.api.meetings import publish_meeting
+from app.routers.meetings import publish_meeting
 from app.deps import issue_writer, todo_writer
 from app.realtime import publish_changed
 from app.rules.constants import OBSERVER, TODO_DUE_DAYS

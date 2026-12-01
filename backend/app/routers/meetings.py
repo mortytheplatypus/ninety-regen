@@ -6,7 +6,7 @@ import asyncpg
 from fastapi import APIRouter, Depends, HTTPException, Response
 
 from app.queries import QUERY
-from app.api.schemas import AdvanceIn, MeetingState, MeetingSummary, RatingIn, SpeedIn
+from app.routers.schemas import AdvanceIn, MeetingState, MeetingSummary, RatingIn, SpeedIn
 from app.core.clock import clock
 from app.db import get_conn
 from app.deps import check_team_access, get_current_user, meeting_reader, team_reader, team_writer

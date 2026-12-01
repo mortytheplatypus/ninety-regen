@@ -4,7 +4,7 @@ from typing import Literal
 from fastapi import APIRouter, Depends
 
 from app.queries import QUERY
-from app.api.schemas import Issue, Me, Member, Rock, Scorecard, TodoList
+from app.routers.schemas import Issue, Me, Member, Rock, Scorecard, TodoList
 from app.core.clock import clock
 from app.db import get_conn
 from app.deps import get_current_user, team_reader

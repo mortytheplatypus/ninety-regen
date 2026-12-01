@@ -38,7 +38,7 @@ Prints every 2.6 value for a freshly seeded database as JSON, computed from the 
 
 - `backend/app/rules/`: pure business rules (time, status, completion, Rocks, Issue order, rating). "Now" is always passed in.
 - `backend/app/repo.py`: DB rows into the shapes the rules consume. `report.py` and the API both use it.
-- `backend/app/api/`: routers (teams reads, scorecard, issues, todos, meetings, auth, ws); `deps.py` holds the access policy.
+- `backend/app/routers/`: routers (teams reads, scorecard, issues, todos, meetings, auth, ws); `deps.py` holds the access policy.
 - `frontend/src/components/team|meeting/`: the Team and Meeting pages. Decisions: [docs/decisions.md](docs/decisions.md).
 
 ## Assumptions

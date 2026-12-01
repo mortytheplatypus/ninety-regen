@@ -22,12 +22,12 @@ class QUERY:
         MEETING_BY_ID = "SELECT * FROM meetings WHERE id = $1"
 
     class AUTH:
-        """Auth (app/api/auth.py)"""
+        """Auth (app/routers/auth.py)"""
 
         USER_BY_EMAIL = "SELECT id, name, role, password_hash FROM users WHERE lower(email) = lower($1)"
 
     class TEAMS:
-        """Teams: reads (app/api/teams.py)"""
+        """Teams: reads (app/routers/teams.py)"""
 
         USER_NAMES_BY_COMPANY = "SELECT id, name FROM users WHERE company_id = $1"
 
@@ -46,7 +46,7 @@ class QUERY:
         )
 
     class SCORECARD:
-        """Scorecard (app/api/scorecard.py)"""
+        """Scorecard (app/routers/scorecard.py)"""
 
         MEASURABLE_ON_TEAM = "SELECT 1 FROM measurables WHERE id = $1 AND team_id = $2"
 
@@ -74,7 +74,7 @@ class QUERY:
         )
 
     class ISSUES:
-        """Issues (app/api/issues.py)"""
+        """Issues (app/routers/issues.py)"""
 
         INSERT = (
             "INSERT INTO issues (id, team_id, title, owner_id, priority, created_at) VALUES ($1, $2, $3, $4, $5, $6)"
@@ -97,7 +97,7 @@ class QUERY:
         )
 
     class TODOS:
-        """To-Dos (app/api/todos.py)"""
+        """To-Dos (app/routers/todos.py)"""
 
         OWNER_ELIGIBLE = (
             "SELECT 1 FROM users u JOIN team_memberships m ON m.user_id = u.id "
@@ -114,7 +114,7 @@ class QUERY:
         UNDO_DONE = "UPDATE todos SET done_at = NULL WHERE id = $1"
 
     class MEETINGS:
-        """Meetings (app/api/meetings.py)"""
+        """Meetings (app/routers/meetings.py)"""
 
         ATTENDEES = (
             "SELECT u.id, u.name, u.role FROM meeting_attendees a JOIN users u ON u.id = a.user_id "

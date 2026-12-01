@@ -4,7 +4,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from app.api import auth, issues, meetings, scorecard, teams, todos, ws
+from app.routers import auth, issues, meetings, scorecard, teams, todos, ws
 from app.core.config import CORS_ORIGINS
 from app.db import create_pool
 from app.deps import origin_allowed
