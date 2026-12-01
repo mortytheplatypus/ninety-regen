@@ -15,19 +15,22 @@ export function SectionCard({
   icon: Icon,
   title,
   aside,
+  neutral,
   children,
 }: {
   tone: Tone;
   icon: LucideIcon;
   title: React.ReactNode;
   aside?: React.ReactNode;
+  /** Neutral header band instead of the tone's tint. */
+  neutral?: boolean;
   children: React.ReactNode;
 }) {
   const t = TONES[tone];
   return (
     <section className="overflow-hidden rounded-lg border">
-      <div className={`flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2.5 ${t.band}`}>
-        <h2 className={`flex items-center gap-2 font-semibold ${t.text}`}>
+      <div className={`flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2.5 ${neutral ? "bg-muted/50" : t.band}`}>
+        <h2 className={`flex items-center gap-2 font-semibold ${neutral ? "text-foreground" : t.text}`}>
           <Icon className="size-4" aria-hidden />
           {title}
         </h2>

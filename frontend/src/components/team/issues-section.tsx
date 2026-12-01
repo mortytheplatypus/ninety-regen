@@ -1,6 +1,7 @@
 "use client";
 
 import { Check, CheckCircle2, CircleAlert, Plus, X } from "lucide-react";
+import { Dialog } from "@base-ui/react/dialog";
 import { useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -28,6 +29,7 @@ export function IssuesSection({
   canEdit: boolean;
 }) {
   const [state, setState] = useState<State>("open");
+  const [creating, setCreating] = useState(false);
   const query = useIssues(teamId, state);
 
   return (
@@ -38,29 +40,65 @@ export function IssuesSection({
         <>
           Issues
           {query.data && (
-            <span className="rounded-full bg-rose-100 px-2 py-0.5 text-xs font-medium">
+            <span
+              className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                state === "open"
+                  ? "bg-rose-100 text-rose-900"
+                  : "bg-emerald-100 text-emerald-900"
+              }`}
+            >
+              <span
+                className={`size-1.5 rounded-full ${state === "open" ? "bg-rose-500" : "bg-emerald-600"}`}
+              />
               {query.data.length} {state}
             </span>
           )}
         </>
       }
       aside={
-        <div role="group" aria-label="Show Issues" className="flex gap-1">
-          {(["open", "solved"] as const).map((s) => (
-            <Button
-              key={s}
-              size="sm"
-              variant={state === s ? "default" : "outline"}
-              aria-pressed={state === s}
-              onClick={() => setState(s)}
-            >
-              {s === "open" ? "Open" : "Solved"}
+        <div className="flex items-center gap-2">
+          <div
+            role="group"
+            aria-label="Show Issues"
+            className="relative grid grid-cols-2 rounded-full bg-muted p-0.5"
+          >
+            <span
+              aria-hidden
+              className={`absolute inset-y-0.5 left-0.5 w-[calc(50%-2px)] rounded-full shadow-sm transition-all duration-200 ${
+                state === "open"
+                  ? "translate-x-0 bg-amber-500"
+                  : "translate-x-full bg-emerald-600"
+              }`}
+            />
+            {(["open", "solved"] as const).map((s) => (
+              <button
+                key={s}
+                type="button"
+                aria-pressed={state === s}
+                onClick={() => setState(s)}
+                className={`relative z-10 flex items-center justify-center gap-1 rounded-full px-3 py-1 text-xs font-medium transition-colors ${
+                  state === s ? "text-white" : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                {s === "open" ? <CircleAlert className="size-3" /> : <CheckCircle2 className="size-3" />}
+                {s === "open" ? "Open" : "Solved"}
+              </button>
+            ))}
+          </div>
+          {canEdit && (
+            <Button size="sm" onClick={() => setCreating(true)}>
+              <Plus /> Create issue
             </Button>
-          ))}
+          )}
         </div>
       }
+      neutral
     >
-      {canEdit && state === "open" && <CreateIssueForm teamId={teamId} />}
+      <CreateIssueDialog
+        teamId={teamId}
+        open={creating}
+        onClose={() => setCreating(false)}
+      />
       {query.isPending && <p className="text-sm">Loading…</p>}
       {query.isError && (
         <p className="text-sm text-destructive">
@@ -109,61 +147,115 @@ function PrioritySelect({
       <option value="">—</option>
       {[5, 4, 3, 2, 1].map((p) => (
         <option key={p} value={p}>
-          {p}
+          {p} · {PRIORITIES.find((x) => x.value === p)?.label}
         </option>
       ))}
     </select>
   );
 }
 
-function CreateIssueForm({ teamId }: { teamId: string }) {
+const PRIORITIES = [
+  { value: 5, label: "Highest" },
+  { value: 4, label: "High" },
+  { value: 3, label: "Medium" },
+  { value: 2, label: "Low" },
+  { value: 1, label: "Lowest" },
+];
+
+function CreateIssueDialog({
+  teamId,
+  open,
+  onClose,
+}: {
+  teamId: string;
+  open: boolean;
+  onClose: () => void;
+}) {
   const write = useIssueWrite(teamId);
-  const [title, setTitle] = useState("");
   const [priority, setPriority] = useState<number | null>(null);
 
   return (
-    <form
-      className="flex flex-wrap items-center gap-2"
-      onSubmit={(e) => {
-        e.preventDefault();
-        write.mutate(
-          { kind: "create", title: title.trim(), priority },
-          {
-            onSuccess: () => {
-              setTitle("");
-              setPriority(null);
-            },
-          },
-        );
+    <Dialog.Root
+      open={open}
+      onOpenChange={(o) => {
+        if (!o) {
+          setPriority(null);
+          write.reset();
+          onClose();
+        }
       }}
     >
-      <input
-        required
-        maxLength={200}
-        value={title}
-        onChange={(e) => setTitle(e.target.value)}
-        placeholder="New Issue"
-        aria-label="New Issue title"
-        className={`min-w-48 flex-1 ${FIELD}`}
-      />
-      <PrioritySelect
-        value={priority}
-        onChange={setPriority}
-        label="New Issue priority"
-      />
-      <Button
-        type="submit"
-        size="sm"
-        disabled={write.isPending || !title.trim()}
-      >
-        <Plus /> Add Issue
-      </Button>
-      {write.isError && (
-        <p role="alert" className="w-full text-sm text-destructive">
-          Couldn&apos;t add the Issue: {write.error.message}
-        </p>
-      )}
-    </form>
+      <Dialog.Portal>
+        <Dialog.Backdrop className="fixed inset-0 bg-black/40" />
+        <Dialog.Viewport className="fixed inset-0 grid place-items-center p-4">
+          <Dialog.Popup className="w-full max-w-md space-y-4 rounded-xl border bg-background p-5 shadow-lg">
+            <form
+              className="space-y-4"
+              onSubmit={(e) => {
+                e.preventDefault();
+                const title =
+                  new FormData(e.currentTarget).get("title")?.toString().trim() ?? "";
+                write.mutate(
+                  { kind: "create", title, priority },
+                  {
+                    onSuccess: () => {
+                      setPriority(null);
+                      onClose();
+                    },
+                  },
+                );
+              }}
+            >
+              <div className="space-y-1">
+                <Dialog.Title className="text-base font-semibold">Create Issue</Dialog.Title>
+                <Dialog.Description className="text-sm text-muted-foreground">
+                  Name the problem, then say how urgent it is.
+                </Dialog.Description>
+              </div>
+              <input
+                name="title"
+                autoFocus
+                required
+                maxLength={200}
+                aria-label="Issue title"
+                placeholder="What needs solving?"
+                className="w-full rounded-md border bg-background px-3 py-2 text-sm"
+              />
+              <fieldset className="space-y-2">
+                <legend className="text-sm font-medium">Priority</legend>
+                <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+                  {[{ value: null, label: "None" }, ...PRIORITIES.toReversed()].map((p) => (
+                    <Button
+                      key={p.label}
+                      type="button"
+                      size="sm"
+                      variant={priority === p.value ? "default" : "outline"}
+                      aria-pressed={priority === p.value}
+                      onClick={() => setPriority(p.value)}
+                      className="h-auto flex-col gap-0 py-1.5"
+                    >
+                      <span className="font-semibold tabular-nums">{p.value ?? "—"}</span>
+                      <span className="text-[10px] font-normal opacity-80">{p.label}</span>
+                    </Button>
+                  ))}
+                </div>
+              </fieldset>
+              {write.isError && (
+                <p role="alert" className="text-sm text-destructive">
+                  Couldn&apos;t add the Issue: {write.error.message}
+                </p>
+              )}
+              <div className="flex justify-end gap-2">
+                <Dialog.Close render={<Button type="button" variant="outline" />}>Cancel</Dialog.Close>
+                <Button type="submit" disabled={write.isPending}>
+                  <Check /> Confirm
+                </Button>
+              </div>
+            </form>
+          </Dialog.Popup>
+        </Dialog.Viewport>
+      </Dialog.Portal>
+    </Dialog.Root>
   );
 }
 
@@ -182,7 +274,7 @@ function IssueRow({
   return (
     <li className="space-y-2 rounded-lg border px-3 py-2 text-sm">
       <div className="flex gap-3">
-        <span className="w-14 shrink-0 text-center font-medium tabular-nums">
+        <span className="w-28 shrink-0 font-medium tabular-nums">
           {canEdit ? (
             <PrioritySelect
               value={issue.priority}
@@ -192,7 +284,16 @@ function IssueRow({
               }
             />
           ) : (
-            <span title="Priority">{issue.priority ?? "—"}</span>
+            <span
+              title="Priority"
+              className={`inline-block rounded-full px-2 py-0.5 text-xs ${
+                (issue.priority ?? 0) >= 4
+                  ? "bg-rose-100 text-rose-900"
+                  : "bg-muted text-muted-foreground"
+              }`}
+            >
+              {issue.priority ? `P${issue.priority}` : "—"}
+            </span>
           )}
         </span>
         <div className="min-w-0 flex-1 space-y-0.5">
@@ -228,7 +329,7 @@ function IssueRow({
         />
       )}
       {write.isError && (
-        <p role="alert" className="pl-[4.25rem] text-destructive">
+        <p role="alert" className="pl-[7.75rem] text-destructive">
           Couldn&apos;t save: {write.error.message}
         </p>
       )}
@@ -261,7 +362,7 @@ function SolveForm({
 
   return (
     <form
-      className="flex flex-wrap items-center gap-2 pl-[4.25rem]"
+      className="flex flex-wrap items-center gap-2 pl-[7.75rem]"
       onSubmit={(e) => {
         e.preventDefault();
         const text = title.trim();
