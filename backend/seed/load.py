@@ -11,7 +11,7 @@ import asyncpg
 from app.auth import hash_password
 from app.core.config import PG_DSN
 from app.report import summary_json
-from app.repo import load_team
+from app.repositories.teams import load_team
 
 # seed.json has no passwords: every seeded user signs in with this one (documented in the README).
 DEMO_PASSWORD = "ninety"

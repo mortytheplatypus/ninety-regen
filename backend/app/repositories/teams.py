@@ -1,4 +1,4 @@
-"""Read a team's rows in the shapes app/rules consume (the same shapes as seed.json, parsed)."""
+"""Team data access: SQL only. `load_team` reads a team's rows in the shapes app/rules consume (same as seed.json)."""
 from collections import defaultdict
 
 from app.queries import QUERY
@@ -67,3 +67,25 @@ async def load_team(conn, team_id: str) -> dict:
 
     return {"measurables": measurables, "score_map": score_map, "rocks": rocks, "milestones": milestones,
             "issues": issues, "todos": todos, "meetings": meetings}
+
+
+async def list_ids(conn) -> list[str]:
+    return [r["id"] for r in await conn.fetch(QUERY.REPORT.ALL_TEAM_IDS)]
+
+
+async def list_by_company(conn, company_id: str) -> list[dict]:
+    return [dict(r) for r in await conn.fetch(QUERY.TEAMS.TEAMS_BY_COMPANY, company_id)]
+
+
+async def list_by_member(conn, user_id: str) -> list[dict]:
+    return [dict(r) for r in await conn.fetch(QUERY.TEAMS.TEAMS_BY_MEMBER, user_id)]
+
+
+async def list_members(conn, team_id: str) -> list[dict]:
+    return [dict(r) for r in await conn.fetch(QUERY.TEAMS.TEAM_MEMBERS, team_id)]
+
+
+async def get_access(conn, team_id: str, user_id: str):
+    """company_id and is_member for the access check; None if the team doesn't exist."""
+
+    return await conn.fetchrow(QUERY.DEPS.TEAM_ACCESS, team_id, user_id)

@@ -28,3 +28,7 @@ async def mark_done(conn, todo_id: str, at: datetime) -> None:
 
 async def undo_done(conn, todo_id: str) -> None:
     await conn.execute(QUERY.TODOS.UNDO_DONE, todo_id)
+
+
+async def get_for_write(conn, todo_id: str):
+    return await conn.fetchrow(QUERY.DEPS.TODO_FOR_WRITE, todo_id)

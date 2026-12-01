@@ -3,7 +3,7 @@ from decimal import Decimal
 
 import pytest
 
-from app.repo import load_team
+from app.repositories.teams import load_team
 
 
 def norm(x):

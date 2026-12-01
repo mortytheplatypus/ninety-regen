@@ -4,10 +4,14 @@ from urllib.parse import urlsplit
 from fastapi import Depends, HTTPException
 from starlette.requests import HTTPConnection
 
-from app.queries import QUERY
 from app.auth import COOKIE, user_id_from_token
 from app.core.config import CORS_ORIGINS
 from app.db import get_conn
+from app.repositories import issues as issues_repo
+from app.repositories import meetings as meetings_repo
+from app.repositories import teams as teams_repo
+from app.repositories import todos as todos_repo
+from app.repositories import users as users_repo
 from app.rules.constants import ADMIN, OBSERVER
 
 
@@ -23,7 +27,7 @@ async def load_user(conn, user_id: str | None) -> dict:
     user = None
 
     if user_id:
-        user = await conn.fetchrow(QUERY.DEPS.USER_BY_ID, user_id)
+        user = await users_repo.get_by_id(conn, user_id)
 
     if user is None:
         raise HTTPException(401, "not signed in")
@@ -46,7 +50,7 @@ async def check_team_access(conn, user: dict, team_id: str, write: bool = False)
     """404 unknown team; 403 if the user can't read it (admins read every team in their company,
     others only their own teams); 403 on write for observers."""
 
-    team = await conn.fetchrow(QUERY.DEPS.TEAM_ACCESS, team_id, user["id"])
+    team = await teams_repo.get_access(conn, team_id, user["id"])
 
     if team is None:
         raise HTTPException(404, "team not found")
@@ -80,7 +84,7 @@ async def issue_writer(issue_id: str, user=Depends(get_current_user), conn=Depen
     """Route dependency for /issues/{issue_id}/... writes: 404 unknown Issue, then the Issue's team's write check.
     Returns the Issue row (id, team_id, solved_at)."""
 
-    issue = await conn.fetchrow(QUERY.DEPS.ISSUE_FOR_WRITE, issue_id)
+    issue = await issues_repo.get_for_write(conn, issue_id)
 
     if issue is None:
         raise HTTPException(404, "issue not found")
@@ -93,7 +97,7 @@ async def issue_writer(issue_id: str, user=Depends(get_current_user), conn=Depen
 async def todo_writer(todo_id: str, user=Depends(get_current_user), conn=Depends(get_conn)) -> dict:
     """Route dependency for /todos/{todo_id}/... writes: 404 unknown To-Do, then the To-Do's team's write check."""
 
-    todo = await conn.fetchrow(QUERY.DEPS.TODO_FOR_WRITE, todo_id)
+    todo = await todos_repo.get_for_write(conn, todo_id)
 
     if todo is None:
         raise HTTPException(404, "todo not found")
@@ -107,7 +111,7 @@ async def meeting_reader(meeting_id: str, user=Depends(get_current_user), conn=D
     """Route dependency for /meetings/{meeting_id}/...: 404 unknown meeting, then the meeting's team's read check.
     Returns the meetings row; routes add the facilitator / attendee / role checks they need."""
 
-    meeting = await conn.fetchrow(QUERY.DEPS.MEETING_BY_ID, meeting_id)
+    meeting = await meetings_repo.get(conn, meeting_id)
 
     if meeting is None:
         raise HTTPException(404, "meeting not found")

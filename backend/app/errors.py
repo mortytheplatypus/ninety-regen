@@ -6,6 +6,7 @@ from fastapi.responses import JSONResponse
 
 
 class ErrorKind(Enum):
+    UNAUTHENTICATED = 401
     NOT_FOUND = 404
     FORBIDDEN = 403
     CONFLICT = 409

@@ -161,7 +161,7 @@ class QUERY:
         STORE_SUMMARY = "UPDATE meetings SET summary = $2::jsonb WHERE id = $1"
 
     class LOADER:
-        """Team data loader (app/repo.py: load_team)"""
+        """Team data loader (app/repositories/teams.py: load_team)"""
 
         MEASURABLES = "SELECT * FROM measurables WHERE team_id = $1 ORDER BY id"
 

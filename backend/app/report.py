@@ -8,10 +8,9 @@ from datetime import datetime, timezone
 
 import asyncpg
 
-from app.queries import QUERY
 from app.core.clock import clock
 from app.db import PG_DSN
-from app.repo import load_team
+from app.repositories.teams import list_ids, load_team
 from app.rules.business import (
     is_overdue, issue_order, measurable_status, meeting_summary, rock_progress, rock_status, todo_completion,
 )
@@ -62,7 +61,7 @@ def team_report(data: dict, now: datetime) -> dict:
 
 
 async def build_report(conn, now: datetime) -> dict:
-    team_ids = [r["id"] for r in await conn.fetch(QUERY.REPORT.ALL_TEAM_IDS)]
+    team_ids = await list_ids(conn)
 
     return {
         "now": now.astimezone(timezone.utc).isoformat().replace("+00:00", "Z"),

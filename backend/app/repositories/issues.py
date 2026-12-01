@@ -54,3 +54,7 @@ async def solve(conn, issue_id: str, at: datetime, note: str) -> bool:
     """False if the Issue is already solved."""
 
     return bool(await conn.fetchval(QUERY.ISSUES.SOLVE, issue_id, at, note))
+
+
+async def get_for_write(conn, issue_id: str):
+    return await conn.fetchrow(QUERY.DEPS.ISSUE_FOR_WRITE, issue_id)

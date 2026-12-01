@@ -7,7 +7,7 @@ from app.core.clock import clock
 from app.errors import ErrorKind, ServiceError
 from app.realtime import publish
 from app.report import summary_json
-from app.repo import load_team  # shortcut: moves to repositories/ with the teams-reads slice
+from app.repositories.teams import load_team
 from app.repositories import meetings as meetings_repo
 from app.rules.constants import CONCLUDE, SCORECARD, SECTION_MINUTES
 from app.schemas import MeetingState

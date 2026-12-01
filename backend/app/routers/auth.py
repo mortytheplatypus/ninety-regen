@@ -1,14 +1,12 @@
 """Sign in / sign out. The JWT goes in an HttpOnly cookie, so page scripts can't read it (XSS can't steal it)."""
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, Depends, Response
 
-from app.queries import QUERY
-from app.schemas import LoginIn, LoginOut
-from app.auth import COOKIE, TOKEN_TTL_SECONDS, hash_password, make_token, verify_password
+from app.auth import COOKIE, TOKEN_TTL_SECONDS
 from app.db import get_conn
+from app.schemas import LoginIn, LoginOut
+from app.services import auth as auth_service
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
-
-_DUMMY_HASH = hash_password("not-a-real-password")
 
 
 @router.post(
@@ -21,19 +19,11 @@ async def login(
     response: Response,
     conn=Depends(get_conn),
 ):
-
-    user = await conn.fetchrow(QUERY.AUTH.USER_BY_EMAIL, body.email)
-
-    password_ok = verify_password(body.password, user["password_hash"] if user else _DUMMY_HASH)
-
-    if not (user and password_ok):
-        raise HTTPException(401, "wrong email or password")
-
-    token = make_token(user["id"])
+    token, user = await auth_service.login(conn, body.email, body.password)
 
     response.set_cookie(COOKIE, token, max_age=TOKEN_TTL_SECONDS, httponly=True, samesite="lax", path="/")
-   
-    return {"access_token": token, "user": {"id": user["id"], "name": user["name"], "role": user["role"]}}
+
+    return {"access_token": token, "user": user}
 
 
 @router.post(
