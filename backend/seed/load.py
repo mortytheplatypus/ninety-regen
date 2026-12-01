@@ -9,7 +9,7 @@ from pathlib import Path
 import asyncpg
 
 from app.auth import hash_password
-from app.core.config import DATABASE_URL
+from app.core.config import PG_DSN
 from app.report import summary_json
 from app.repo import load_team
 
@@ -88,7 +88,7 @@ async def load(conn, s):
 
 async def main():
     seed = json.loads(SEED_FILE.read_text(encoding="utf-8"))
-    conn = await asyncpg.connect(DATABASE_URL.replace("+asyncpg", ""))
+    conn = await asyncpg.connect(PG_DSN)
     try:
         async with conn.transaction():
             await load(conn, seed)

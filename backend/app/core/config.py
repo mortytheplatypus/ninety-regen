@@ -24,8 +24,15 @@ DB_NAME = require_env("DB_NAME")
 JWT_SECRET = require_env("JWT_SECRET")
 CORS_ORIGINS = [o.strip() for o in os.getenv("CORS_ORIGINS", "http://localhost:3000").split(",") if o.strip()]
 
+DB_POOL_MIN = int(os.getenv("DB_POOL_MIN", "2"))
+DB_POOL_MAX = int(os.getenv("DB_POOL_MAX", "10"))
+
 # quote_plus so passwords containing @ : / % etc. don't break the URL
-DATABASE_URL = (
-    f"postgresql+asyncpg://{quote_plus(DB_USER)}:{quote_plus(DB_PASSWORD)}"
+# PG_DSN: plain DSN for raw asyncpg (app pool, report, seed, tests).
+PG_DSN = (
+    f"postgresql://{quote_plus(DB_USER)}:{quote_plus(DB_PASSWORD)}"
     f"@{DB_HOST}:{DB_PORT}/{DB_NAME}"
 )
+
+# DATABASE_URL: SQLAlchemy URL for Alembic; "+asyncpg" tells SQLAlchemy which driver to use.
+DATABASE_URL = PG_DSN.replace("postgresql://", "postgresql+asyncpg://", 1)

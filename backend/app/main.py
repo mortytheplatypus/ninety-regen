@@ -18,9 +18,14 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="Ninety Regen", lifespan=lifespan)
-# allow_credentials: the web app (another origin, same site) sends the session cookie with fetch(credentials: "include")
-app.add_middleware(CORSMiddleware, allow_origins=CORS_ORIGINS, allow_credentials=True,
-                   allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"], allow_headers=["Content-Type", "Authorization"])
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=CORS_ORIGINS,
+    allow_credentials=True,
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
+    allow_headers=["Content-Type", "Authorization"],
+)
 
 
 @app.middleware("http")

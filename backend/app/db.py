@@ -2,13 +2,11 @@
 import asyncpg
 from fastapi import Request
 
-from app.core.config import DATABASE_URL
-
-PG_DSN = DATABASE_URL.replace("+asyncpg", "")  # asyncpg wants a plain postgresql:// DSN
+from app.core.config import DB_POOL_MAX, DB_POOL_MIN, PG_DSN
 
 
 async def create_pool() -> asyncpg.Pool:
-    return await asyncpg.create_pool(PG_DSN)
+    return await asyncpg.create_pool(PG_DSN, min_size=DB_POOL_MIN, max_size=DB_POOL_MAX)
 
 
 async def get_conn(request: Request):
