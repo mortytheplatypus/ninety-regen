@@ -4,6 +4,7 @@ from uuid import uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Response
 
+from app.queries import QUERY
 from app.api.schemas import Created, MakeIssueIn, ScoreIn
 from app.core.clock import clock
 from app.db import get_conn
@@ -26,7 +27,7 @@ async def _check_cell(
     week: date,
 ) -> None:
     """404 if the Measurable isn't this team's; 422 unless week is one of the 13 Mondays on the Scorecard."""
-    if not await conn.fetchval("SELECT 1 FROM measurables WHERE id = $1 AND team_id = $2", measurable_id, team_id):
+    if not await conn.fetchval(QUERY.SCORECARD.MEASURABLE_ON_TEAM, measurable_id, team_id):
         raise HTTPException(404, "measurable not found on this team")
     if week not in last_13_weeks(clock.now()):
         raise HTTPException(422, "week must be a Monday within the Scorecard's 13 weeks")
@@ -47,10 +48,7 @@ async def put_score(
     conn=Depends(get_conn),
 ):
     await _check_cell(conn, team_id, measurable_id, week)
-    await conn.execute(
-        "INSERT INTO measurable_scores VALUES ($1, $2, $3) "
-        "ON CONFLICT (measurable_id, week_start) DO UPDATE SET value = EXCLUDED.value",
-        measurable_id, week, body.value)
+    await conn.execute(QUERY.SCORECARD.SCORE_UPSERT, measurable_id, week, body.value)
     await publish_changed(team_id, "scorecard")
 
 
@@ -69,7 +67,7 @@ async def delete_score(
 ):
     await _check_cell(conn, team_id, measurable_id, week)
     # value is NOT NULL, so clearing a score means deleting its row
-    await conn.execute("DELETE FROM measurable_scores WHERE measurable_id = $1 AND week_start = $2", measurable_id, week)
+    await conn.execute(QUERY.SCORECARD.SCORE_DELETE, measurable_id, week)
     await publish_changed(team_id, "scorecard")
 
 
@@ -90,10 +88,8 @@ async def make_issue(
     conn=Depends(get_conn),
 ):
     await _check_cell(conn, team_id, measurable_id, week)
-    m = await conn.fetchrow("SELECT name, goal_type, goal_value, goal_min, goal_max FROM measurables WHERE id = $1",
-                            measurable_id)
-    value = await conn.fetchval("SELECT value FROM measurable_scores WHERE measurable_id = $1 AND week_start = $2",
-                                measurable_id, week)
+    m = await conn.fetchrow(QUERY.SCORECARD.MEASURABLE_GOAL, measurable_id)
+    value = await conn.fetchval(QUERY.SCORECARD.SCORE_VALUE, measurable_id, week)
     # Recomputed here, never trusted from the client.
     if measurable_status(goal_from_row(m), value, week, clock.now()) != OFF_TRACK:
         raise HTTPException(409, "only an off-track cell can be made an Issue")
@@ -106,17 +102,19 @@ async def make_issue(
     # Issue gets solved in between (then the next insert succeeds).
     for _ in range(3):
         new_id = await conn.fetchval(
-            "INSERT INTO issues (id, team_id, title, owner_id, created_at, source_measurable_id, source_week_start) "
-            "VALUES ($1, $2, $3, $4, $5, $6, $7) "
-            "ON CONFLICT (source_measurable_id, source_week_start) "
-            "WHERE solved_at IS NULL AND source_measurable_id IS NOT NULL DO NOTHING RETURNING id",
-            str(uuid4()), team_id, title, user["id"], clock.now(), measurable_id, week)
+            QUERY.SCORECARD.ISSUE_INSERT_FROM_CELL,
+            str(uuid4()),
+            team_id,
+            title,
+            user["id"],
+            clock.now(),
+            measurable_id,
+            week,
+        )
         if new_id:
             await publish_changed(team_id, "scorecard", "issues")
             return {"id": new_id}
-        existing = await conn.fetchval(
-            "SELECT id FROM issues WHERE source_measurable_id = $1 AND source_week_start = $2 AND solved_at IS NULL",
-            measurable_id, week)
+        existing = await conn.fetchval(QUERY.SCORECARD.ISSUE_OPEN_FOR_CELL, measurable_id, week)
         if existing:
             response.status_code = 200
             return {"id": existing}

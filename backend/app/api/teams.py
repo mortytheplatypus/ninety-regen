@@ -3,6 +3,7 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends
 
+from app.queries import QUERY
 from app.api.schemas import Issue, Me, Member, Rock, Scorecard, TodoList
 from app.core.clock import clock
 from app.db import get_conn
@@ -23,7 +24,7 @@ async def _user_names(
     conn,
     company_id: str,
 ) -> dict[str, str]:
-    return {r["id"]: r["name"] for r in await conn.fetch("SELECT id, name FROM users WHERE company_id = $1", company_id)}
+    return {r["id"]: r["name"] for r in await conn.fetch(QUERY.TEAMS.USER_NAMES_BY_COMPANY, company_id)}
 
 
 @router.get(
@@ -35,8 +36,7 @@ async def users(
     user=Depends(get_current_user),
     conn=Depends(get_conn),
 ):
-    return [dict(r) for r in await conn.fetch(
-        "SELECT id, name, role FROM users WHERE company_id = $1 ORDER BY id", user["company_id"])]
+    return [dict(r) for r in await conn.fetch(QUERY.TEAMS.USERS_BY_COMPANY, user["company_id"])]
 
 
 @router.get(
@@ -49,11 +49,9 @@ async def me(
     conn=Depends(get_conn),
 ):
     if user["role"] == ADMIN:
-        teams = await conn.fetch("SELECT id, name FROM teams WHERE company_id = $1 ORDER BY name", user["company_id"])
+        teams = await conn.fetch(QUERY.TEAMS.TEAMS_BY_COMPANY, user["company_id"])
     else:
-        teams = await conn.fetch(
-            "SELECT t.id, t.name FROM teams t JOIN team_memberships m ON m.team_id = t.id "
-            "WHERE m.user_id = $1 ORDER BY t.name", user["id"])
+        teams = await conn.fetch(QUERY.TEAMS.TEAMS_BY_MEMBER, user["id"])
     return {**user, "teams": [dict(t) for t in teams]}
 
 
@@ -67,9 +65,7 @@ async def members(
     user=Depends(team_reader),
     conn=Depends(get_conn),
 ):
-    rows = await conn.fetch(
-        "SELECT u.id, u.name, u.role FROM users u JOIN team_memberships m ON m.user_id = u.id "
-        "WHERE m.team_id = $1 ORDER BY u.name", team_id)
+    rows = await conn.fetch(QUERY.TEAMS.TEAM_MEMBERS, team_id)
     return [dict(r) for r in rows]
 
 

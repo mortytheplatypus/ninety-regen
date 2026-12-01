@@ -3,6 +3,7 @@ from uuid import uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Response
 
+from app.queries import QUERY
 from app.api.schemas import Created, IssueIn, IssuePriorityIn, MakeIssueIn, SolveIn
 from app.core.clock import clock
 from app.db import get_conn
@@ -29,9 +30,7 @@ async def create_issue(
     conn=Depends(get_conn),
 ):
     issue_id = str(uuid4())
-    await conn.execute(
-        "INSERT INTO issues (id, team_id, title, owner_id, priority, created_at) VALUES ($1, $2, $3, $4, $5, $6)",
-        issue_id, team_id, body.title, user["id"], body.priority, clock.now())
+    await conn.execute(QUERY.ISSUES.INSERT, issue_id, team_id, body.title, user["id"], body.priority, clock.now())
     await publish_changed(team_id, "issues")
     return {"id": issue_id}
 
@@ -59,8 +58,14 @@ async def make_rock_issue(
         raise HTTPException(409, "only an off-track Rock can be made an Issue")
     issue_id = str(uuid4())
     await conn.execute(
-        "INSERT INTO issues (id, team_id, title, owner_id, created_at, source_rock_id) VALUES ($1, $2, $3, $4, $5, $6)",
-        issue_id, team_id, (body and body.title) or f"{rock['title']} – off track", user["id"], clock.now(), rock_id)
+        QUERY.ISSUES.INSERT_FROM_ROCK,
+        issue_id,
+        team_id,
+        (body and body.title) or f"{rock['title']} – off track",
+        user["id"],
+        clock.now(),
+        rock_id,
+    )
     await publish_changed(team_id, "issues")
     return {"id": issue_id}
 
@@ -77,14 +82,19 @@ async def make_todo_issue(
     user=Depends(get_current_user),
     conn=Depends(get_conn),
 ):
-    row = await conn.fetchrow("SELECT title, done_at FROM todos WHERE id = $1", todo["id"])
+    row = await conn.fetchrow(QUERY.ISSUES.TODO_TITLE_AND_DONE, todo["id"])
     if row["done_at"] is not None:
         raise HTTPException(409, "only a To-Do that isn't done can be made an Issue")
     issue_id = str(uuid4())
     await conn.execute(
-        "INSERT INTO issues (id, team_id, title, owner_id, created_at, source_todo_id) VALUES ($1, $2, $3, $4, $5, $6)",
-        issue_id, todo["team_id"], (body and body.title) or f"To-Do not done: {row['title']}", user["id"], clock.now(),
-        todo["id"])
+        QUERY.ISSUES.INSERT_FROM_TODO,
+        issue_id,
+        todo["team_id"],
+        (body and body.title) or f"To-Do not done: {row['title']}",
+        user["id"],
+        clock.now(),
+        todo["id"],
+    )
     await publish_changed(todo["team_id"], "issues")
     return {"id": issue_id}
 
@@ -100,8 +110,7 @@ async def set_priority(
     issue=Depends(issue_writer),
     conn=Depends(get_conn),
 ):
-    if not await conn.fetchval("UPDATE issues SET priority = $2 WHERE id = $1 AND solved_at IS NULL RETURNING id",
-                               issue["id"], body.priority):
+    if not await conn.fetchval(QUERY.ISSUES.SET_PRIORITY, issue["id"], body.priority):
         raise HTTPException(409, "issue is already solved")
     await publish_changed(issue["team_id"], "issues")
 
@@ -118,8 +127,6 @@ async def solve(
     conn=Depends(get_conn),
 ):
     # the WHERE makes a concurrent second solve a 409 too, not a silent overwrite
-    if not await conn.fetchval(
-            "UPDATE issues SET solved_at = $2, resolution_note = $3 WHERE id = $1 AND solved_at IS NULL RETURNING id",
-            issue["id"], clock.now(), body.note):
+    if not await conn.fetchval(QUERY.ISSUES.SOLVE, issue["id"], clock.now(), body.note):
         raise HTTPException(409, "issue is already solved")
     await publish_changed(issue["team_id"], "issues", "scorecard")  # a solved Issue frees its Scorecard cell

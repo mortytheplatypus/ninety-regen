@@ -5,6 +5,7 @@ from uuid import uuid4
 import asyncpg
 from fastapi import APIRouter, Depends, HTTPException, Response
 
+from app.queries import QUERY
 from app.api.schemas import AdvanceIn, MeetingState, MeetingSummary, RatingIn, SpeedIn
 from app.core.clock import clock
 from app.db import get_conn
@@ -34,16 +35,11 @@ async def meeting_state(
     conn,
     meeting_id: str,
 ) -> dict:
-    m = await conn.fetchrow("SELECT * FROM meetings WHERE id = $1", meeting_id)
+    m = await conn.fetchrow(QUERY.DEPS.MEETING_BY_ID, meeting_id)
     now = clock.now()
-    attendees = await conn.fetch(
-        "SELECT u.id, u.name, u.role FROM meeting_attendees a JOIN users u ON u.id = a.user_id "
-        "WHERE a.meeting_id = $1 ORDER BY u.name", meeting_id)
-    ratings = await conn.fetch("SELECT user_id, rating FROM meeting_ratings WHERE meeting_id = $1 ORDER BY user_id",
-                               meeting_id)
-    new_todos = await conn.fetch(
-        "SELECT t.id, t.title, u.name AS owner_name FROM todos t JOIN users u ON u.id = t.owner_id "
-        "WHERE t.team_id = $1 AND t.created_at >= $2 ORDER BY t.created_at, t.id", m["team_id"], m["started_at"])
+    attendees = await conn.fetch(QUERY.MEETINGS.ATTENDEES, meeting_id)
+    ratings = await conn.fetch(QUERY.MEETINGS.RATINGS, meeting_id)
+    new_todos = await conn.fetch(QUERY.MEETINGS.NEW_TODOS, m["team_id"], m["started_at"])
     section_seconds = {section: minutes * 60 for section, minutes in SECTION_MINUTES.items()}
     return {
         **dict(m), "section": m["current_section"], "server_now": now, "section_seconds": section_seconds,
@@ -59,7 +55,7 @@ async def active_state(
     team_id: str,
 ) -> dict | None:
     """The team's active meeting as JSON-ready state, or None."""
-    meeting_id = await conn.fetchval("SELECT id FROM meetings WHERE team_id = $1 AND ended_at IS NULL", team_id)
+    meeting_id = await conn.fetchval(QUERY.MEETINGS.ACTIVE_ID, team_id)
     return MeetingState(**await meeting_state(conn, meeting_id)).model_dump(mode="json") if meeting_id else None
 
 
@@ -101,10 +97,8 @@ async def start(
     meeting_id, now = str(uuid4()), clock.now()
     try:
         async with conn.transaction():
-            await conn.execute(
-                "INSERT INTO meetings (id, team_id, facilitator_id, current_section, section_started_at, started_at) "
-                "VALUES ($1, $2, $3, $4, $5, $5)", meeting_id, team_id, user["id"], SCORECARD, now)
-            await conn.execute("INSERT INTO meeting_attendees VALUES ($1, $2)", meeting_id, user["id"])
+            await conn.execute(QUERY.MEETINGS.INSERT, meeting_id, team_id, user["id"], SCORECARD, now)
+            await conn.execute(QUERY.MEETINGS.ATTENDEE_INSERT, meeting_id, user["id"])
     except asyncpg.UniqueViolationError:  # uq_one_active_meeting
         raise HTTPException(409, "this team already has an active meeting")
     return await publish_meeting(conn, team_id)
@@ -134,7 +128,7 @@ async def join(
     conn=Depends(get_conn),
 ):
     _require_active(meeting)
-    await conn.execute("INSERT INTO meeting_attendees VALUES ($1, $2) ON CONFLICT DO NOTHING", meeting["id"], user["id"])
+    await conn.execute(QUERY.MEETINGS.ATTENDEE_INSERT_IF_NEW, meeting["id"], user["id"])
     return await publish_meeting(conn, meeting["team_id"])
 
 
@@ -153,9 +147,7 @@ async def advance(
     _require_active(meeting)
     if body.section != meeting["current_section"]:  # re-selecting the current section keeps its timer
         # a new section restarts the timer from 0 (the chosen speed carries over)
-        await conn.execute("UPDATE meetings SET current_section = $2, section_started_at = $3, "
-                           "timer_anchor_at = NULL, timer_anchor_seconds = 0 WHERE id = $1",
-                           meeting["id"], body.section, clock.now())
+        await conn.execute(QUERY.MEETINGS.ADVANCE, meeting["id"], body.section, clock.now())
     return await publish_meeting(conn, meeting["team_id"])
 
 
@@ -173,8 +165,7 @@ async def set_speed(
     _require_facilitator(meeting, user)
     _require_active(meeting)
     now = clock.now()
-    await conn.execute("UPDATE meetings SET timer_speed = $2, timer_anchor_at = $3, timer_anchor_seconds = $4 "
-                       "WHERE id = $1", meeting["id"], body.speed, now, timer_seconds(meeting, now))
+    await conn.execute(QUERY.MEETINGS.SET_SPEED, meeting["id"], body.speed, now, timer_seconds(meeting, now))
     return await publish_meeting(conn, meeting["team_id"])
 
 
@@ -191,15 +182,12 @@ async def rate(
     conn=Depends(get_conn),
 ):
     await check_team_access(conn, user, meeting["team_id"], write=True)  # observers can't rate
-    if not await conn.fetchval("SELECT 1 FROM meeting_attendees WHERE meeting_id = $1 AND user_id = $2",
-                               meeting["id"], user["id"]):
+    if not await conn.fetchval(QUERY.MEETINGS.ATTENDEE_EXISTS, meeting["id"], user["id"]):
         raise HTTPException(403, "only attendees can rate")
     _require_active(meeting)
     if meeting["current_section"] != CONCLUDE:
         raise HTTPException(409, "ratings open in Conclude")
-    await conn.execute("INSERT INTO meeting_ratings VALUES ($1, $2, $3) "
-                       "ON CONFLICT (meeting_id, user_id) DO UPDATE SET rating = EXCLUDED.rating",
-                       meeting["id"], user["id"], body.rating)
+    await conn.execute(QUERY.MEETINGS.RATING_UPSERT, meeting["id"], user["id"], body.rating)
     await publish_meeting(conn, meeting["team_id"])
 
 
@@ -216,13 +204,12 @@ async def end(
     _require_facilitator(meeting, user)
     async with conn.transaction():
         # WHERE ended_at IS NULL: a concurrent second end gets 409 instead of overwriting the first
-        if not await conn.fetchval("UPDATE meetings SET ended_at = $2 WHERE id = $1 AND ended_at IS NULL RETURNING id",
-                                   meeting["id"], clock.now()):
+        if not await conn.fetchval(QUERY.MEETINGS.END, meeting["id"], clock.now()):
             raise HTTPException(409, "meeting has ended")
         data = await load_team(conn, meeting["team_id"])
         summary = summary_json(next(m for m in data["meetings"] if m["id"] == meeting["id"]), data)
         # Stored, not recomputed later: later score edits or solves must not change a past summary.
-        await conn.execute("UPDATE meetings SET summary = $2::jsonb WHERE id = $1", meeting["id"], json.dumps(summary))
+        await conn.execute(QUERY.MEETINGS.STORE_SUMMARY, meeting["id"], json.dumps(summary))
     # state is now null; ended_meeting_id tells attendees which summary to show
     await publish_meeting(conn, meeting["team_id"], ended_meeting_id=meeting["id"])
     return summary

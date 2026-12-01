@@ -1,6 +1,7 @@
 """Sign in / sign out. The JWT goes in an HttpOnly cookie, so page scripts can't read it (XSS can't steal it)."""
 from fastapi import APIRouter, Depends, HTTPException, Response
 
+from app.queries import QUERY
 from app.api.schemas import LoginIn, LoginOut
 from app.auth import COOKIE, TOKEN_TTL_SECONDS, hash_password, make_token, verify_password
 from app.db import get_conn
@@ -21,7 +22,7 @@ async def login(
     conn=Depends(get_conn),
 ):
 
-    user = await conn.fetchrow("SELECT id, name, role, password_hash FROM users WHERE lower(email) = lower($1)", body.email)
+    user = await conn.fetchrow(QUERY.AUTH.USER_BY_EMAIL, body.email)
 
     password_ok = verify_password(body.password, user["password_hash"] if user else _DUMMY_HASH)
 
