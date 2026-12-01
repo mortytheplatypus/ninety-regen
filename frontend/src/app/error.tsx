@@ -13,7 +13,7 @@ export default function Error({
   retry: () => void;
 }) {
   useEffect(() => {
-    console.error(error); 
+    console.error(error);
   }, [error]);
 
   return (
