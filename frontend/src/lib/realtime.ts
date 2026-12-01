@@ -11,6 +11,18 @@ type TeamEvent =
   | { type: "changed"; resources: string[] }
   | { type: "meeting"; state: MeetingState | null; ended_meeting_id?: string };
 
+/** Parses a socket frame; null when it isn't a known event, so one bad frame can't break the connection. */
+function parseEvent(data: unknown): TeamEvent | null {
+  try {
+    const event = JSON.parse(String(data));
+    if (event?.type === "meeting") return event;
+    if (event?.type === "changed" && Array.isArray(event.resources)) return event;
+  } catch {
+    console.debug("Failed to parse socket frame:", data);
+  }
+  return null;
+}
+
 const REFUSED = [4401, 4403, 4404]; // the server said no: retrying won't help
 const RETRY_MS = 1000;
 
@@ -34,7 +46,8 @@ export function useTeamSocket(teamId: string) {
         if (reconnecting) client.invalidateQueries({ predicate: (q) => q.queryKey[0] === userId && q.queryKey[2] === teamId });
       };
       ws.onmessage = (msg) => {
-        const event = JSON.parse(msg.data) as TeamEvent;
+        const event = parseEvent(msg.data);
+        if (!event) return;
         if (event.type === "meeting") client.setQueryData([userId, "/meeting", teamId], event.state);
         // resource names match the query keys: "scorecard" -> [userId, "/scorecard", teamId, ...]
         else for (const resource of event.resources) client.invalidateQueries({ queryKey: [userId, `/${resource}`, teamId] });
