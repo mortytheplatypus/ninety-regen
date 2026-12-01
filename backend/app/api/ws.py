@@ -9,7 +9,10 @@ router = APIRouter()
 
 
 @router.websocket("/ws/teams/{team_id}")
-async def team_socket(ws: WebSocket, team_id: str):
+async def team_socket(
+    ws: WebSocket,
+    team_id: str,
+):
     # CORS doesn't apply to WebSockets, so check the page's origin here (cross-site WebSocket hijacking).
     if not origin_allowed(ws):
         await ws.close(code=4403)

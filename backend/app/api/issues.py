@@ -22,7 +22,12 @@ router = APIRouter(prefix="/api", tags=["issues"])
     response_model=Created,
     summary="Create an Issue owned by the caller",
 )
-async def create_issue(team_id: str, body: IssueIn, user=Depends(team_writer), conn=Depends(get_conn)):
+async def create_issue(
+    team_id: str,
+    body: IssueIn,
+    user=Depends(team_writer),
+    conn=Depends(get_conn),
+):
     issue_id = str(uuid4())
     await conn.execute(
         "INSERT INTO issues (id, team_id, title, owner_id, priority, created_at) VALUES ($1, $2, $3, $4, $5, $6)",
@@ -37,8 +42,13 @@ async def create_issue(team_id: str, body: IssueIn, user=Depends(team_writer), c
     response_model=Created,
     summary="Make an Issue from an off-track Rock; a Rock can have as many as it takes",
 )
-async def make_rock_issue(team_id: str, rock_id: str, body: MakeIssueIn | None = None, user=Depends(team_writer),
-                          conn=Depends(get_conn)):
+async def make_rock_issue(
+    team_id: str,
+    rock_id: str,
+    body: MakeIssueIn | None = None,
+    user=Depends(team_writer),
+    conn=Depends(get_conn),
+):
     data = await load_team(conn, team_id)
     rock = next((r for r in data["rocks"] if r["id"] == rock_id), None)
     if rock is None:
@@ -61,8 +71,12 @@ async def make_rock_issue(team_id: str, rock_id: str, body: MakeIssueIn | None =
     response_model=Created,
     summary="Make an Issue from a To-Do that isn't done; a To-Do can have as many as it takes",
 )
-async def make_todo_issue(body: MakeIssueIn | None = None, todo=Depends(todo_writer), user=Depends(get_current_user),
-                          conn=Depends(get_conn)):
+async def make_todo_issue(
+    body: MakeIssueIn | None = None,
+    todo=Depends(todo_writer),
+    user=Depends(get_current_user),
+    conn=Depends(get_conn),
+):
     row = await conn.fetchrow("SELECT title, done_at FROM todos WHERE id = $1", todo["id"])
     if row["done_at"] is not None:
         raise HTTPException(409, "only a To-Do that isn't done can be made an Issue")
@@ -81,7 +95,11 @@ async def make_todo_issue(body: MakeIssueIn | None = None, todo=Depends(todo_wri
     response_class=Response,
     summary="Set or clear an open Issue's priority",
 )
-async def set_priority(body: IssuePriorityIn, issue=Depends(issue_writer), conn=Depends(get_conn)):
+async def set_priority(
+    body: IssuePriorityIn,
+    issue=Depends(issue_writer),
+    conn=Depends(get_conn),
+):
     if not await conn.fetchval("UPDATE issues SET priority = $2 WHERE id = $1 AND solved_at IS NULL RETURNING id",
                                issue["id"], body.priority):
         raise HTTPException(409, "issue is already solved")
@@ -94,7 +112,11 @@ async def set_priority(body: IssuePriorityIn, issue=Depends(issue_writer), conn=
     response_class=Response,
     summary="Solve an Issue with a resolution note",
 )
-async def solve(body: SolveIn, issue=Depends(issue_writer), conn=Depends(get_conn)):
+async def solve(
+    body: SolveIn,
+    issue=Depends(issue_writer),
+    conn=Depends(get_conn),
+):
     # the WHERE makes a concurrent second solve a 409 too, not a silent overwrite
     if not await conn.fetchval(
             "UPDATE issues SET solved_at = $2, resolution_note = $3 WHERE id = $1 AND solved_at IS NULL RETURNING id",

@@ -15,7 +15,11 @@ _DUMMY_HASH = hash_password("not-a-real-password")
     response_model=LoginOut,
     summary="Sign in with email + password; sets the session cookie",
 )
-async def login(body: LoginIn, response: Response, conn=Depends(get_conn)):
+async def login(
+    body: LoginIn,
+    response: Response,
+    conn=Depends(get_conn),
+):
 
     user = await conn.fetchrow("SELECT id, name, role, password_hash FROM users WHERE lower(email) = lower($1)", body.email)
 

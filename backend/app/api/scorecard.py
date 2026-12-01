@@ -19,7 +19,12 @@ router = APIRouter(prefix="/api", tags=["scorecard"])
 SCORE_PATH = "/teams/{team_id}/measurables/{measurable_id}/scores/{week}"
 
 
-async def _check_cell(conn, team_id: str, measurable_id: str, week: date) -> None:
+async def _check_cell(
+    conn,
+    team_id: str,
+    measurable_id: str,
+    week: date,
+) -> None:
     """404 if the Measurable isn't this team's; 422 unless week is one of the 13 Mondays on the Scorecard."""
     if not await conn.fetchval("SELECT 1 FROM measurables WHERE id = $1 AND team_id = $2", measurable_id, team_id):
         raise HTTPException(404, "measurable not found on this team")
@@ -33,8 +38,14 @@ async def _check_cell(conn, team_id: str, measurable_id: str, week: date) -> Non
     response_class=Response,
     summary="Set a week's score (upsert)",
 )
-async def put_score(team_id: str, measurable_id: str, week: date, body: ScoreIn,
-                    user=Depends(team_writer), conn=Depends(get_conn)):
+async def put_score(
+    team_id: str,
+    measurable_id: str,
+    week: date,
+    body: ScoreIn,
+    user=Depends(team_writer),
+    conn=Depends(get_conn),
+):
     await _check_cell(conn, team_id, measurable_id, week)
     await conn.execute(
         "INSERT INTO measurable_scores VALUES ($1, $2, $3) "
@@ -49,8 +60,13 @@ async def put_score(team_id: str, measurable_id: str, week: date, body: ScoreIn,
     response_class=Response,
     summary="Clear a week's score",
 )
-async def delete_score(team_id: str, measurable_id: str, week: date,
-                       user=Depends(team_writer), conn=Depends(get_conn)):
+async def delete_score(
+    team_id: str,
+    measurable_id: str,
+    week: date,
+    user=Depends(team_writer),
+    conn=Depends(get_conn),
+):
     await _check_cell(conn, team_id, measurable_id, week)
     # value is NOT NULL, so clearing a score means deleting its row
     await conn.execute("DELETE FROM measurable_scores WHERE measurable_id = $1 AND week_start = $2", measurable_id, week)
@@ -64,8 +80,15 @@ async def delete_score(team_id: str, measurable_id: str, week: date,
     responses={200: {"model": Created, "description": "The existing unsolved Issue"}},
     summary="Make it an Issue: create an Issue for an off-track cell, or return its unsolved one",
 )
-async def make_issue(team_id: str, measurable_id: str, week: date, response: Response,
-                     body: MakeIssueIn | None = None, user=Depends(team_writer), conn=Depends(get_conn)):
+async def make_issue(
+    team_id: str,
+    measurable_id: str,
+    week: date,
+    response: Response,
+    body: MakeIssueIn | None = None,
+    user=Depends(team_writer),
+    conn=Depends(get_conn),
+):
     await _check_cell(conn, team_id, measurable_id, week)
     m = await conn.fetchrow("SELECT name, goal_type, goal_value, goal_min, goal_max FROM measurables WHERE id = $1",
                             measurable_id)

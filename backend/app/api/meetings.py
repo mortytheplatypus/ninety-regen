@@ -22,12 +22,18 @@ def timer_anchor_at(m: dict):
     return m["timer_anchor_at"] or m["section_started_at"]
 
 
-def timer_seconds(m: dict, now) -> float:
+def timer_seconds(
+    m: dict,
+    now,
+) -> float:
     """The section timer's reading: where the last segment began, plus real time since x its speed."""
     return m["timer_anchor_seconds"] + (now - timer_anchor_at(m)).total_seconds() * m["timer_speed"]
 
 
-async def meeting_state(conn, meeting_id: str) -> dict:
+async def meeting_state(
+    conn,
+    meeting_id: str,
+) -> dict:
     m = await conn.fetchrow("SELECT * FROM meetings WHERE id = $1", meeting_id)
     now = clock.now()
     attendees = await conn.fetch(
@@ -48,13 +54,20 @@ async def meeting_state(conn, meeting_id: str) -> dict:
     }
 
 
-async def active_state(conn, team_id: str) -> dict | None:
+async def active_state(
+    conn,
+    team_id: str,
+) -> dict | None:
     """The team's active meeting as JSON-ready state, or None."""
     meeting_id = await conn.fetchval("SELECT id FROM meetings WHERE team_id = $1 AND ended_at IS NULL", team_id)
     return MeetingState(**await meeting_state(conn, meeting_id)).model_dump(mode="json") if meeting_id else None
 
 
-async def publish_meeting(conn, team_id: str, **extra) -> dict | None:
+async def publish_meeting(
+    conn,
+    team_id: str,
+    **extra,
+) -> dict | None:
     """Push the team's current meeting state to every open socket. Returns that state."""
     state = await active_state(conn, team_id)
     await publish(team_id, {"type": "meeting", "state": state, **extra})
@@ -66,7 +79,10 @@ def _require_active(meeting: dict) -> None:
         raise HTTPException(409, "meeting has ended")
 
 
-def _require_facilitator(meeting: dict, user: dict) -> None:
+def _require_facilitator(
+    meeting: dict,
+    user: dict,
+) -> None:
     if meeting["facilitator_id"] != user["id"]:
         raise HTTPException(403, "only the facilitator can do this")
 
@@ -77,7 +93,11 @@ def _require_facilitator(meeting: dict, user: dict) -> None:
     response_model=MeetingState,
     summary="Start the team's meeting; the caller becomes facilitator and first attendee",
 )
-async def start(team_id: str, user=Depends(team_writer), conn=Depends(get_conn)):
+async def start(
+    team_id: str,
+    user=Depends(team_writer),
+    conn=Depends(get_conn),
+):
     meeting_id, now = str(uuid4()), clock.now()
     try:
         async with conn.transaction():
@@ -95,7 +115,11 @@ async def start(team_id: str, user=Depends(team_writer), conn=Depends(get_conn))
     response_model=MeetingState | None,
     summary="The team's active meeting, or null",
 )
-async def active(team_id: str, user=Depends(team_reader), conn=Depends(get_conn)):
+async def active(
+    team_id: str,
+    user=Depends(team_reader),
+    conn=Depends(get_conn),
+):
     return await active_state(conn, team_id)
 
 
@@ -104,7 +128,11 @@ async def active(team_id: str, user=Depends(team_reader), conn=Depends(get_conn)
     response_model=MeetingState,
     summary="Join as an attendee (anyone who can read the team; idempotent)",
 )
-async def join(meeting=Depends(meeting_reader), user=Depends(get_current_user), conn=Depends(get_conn)):
+async def join(
+    meeting=Depends(meeting_reader),
+    user=Depends(get_current_user),
+    conn=Depends(get_conn),
+):
     _require_active(meeting)
     await conn.execute("INSERT INTO meeting_attendees VALUES ($1, $2) ON CONFLICT DO NOTHING", meeting["id"], user["id"])
     return await publish_meeting(conn, meeting["team_id"])
@@ -115,8 +143,12 @@ async def join(meeting=Depends(meeting_reader), user=Depends(get_current_user), 
     response_model=MeetingState,
     summary="Facilitator moves to a section (any order); its timer restarts",
 )
-async def advance(body: AdvanceIn, meeting=Depends(meeting_reader), user=Depends(get_current_user),
-                  conn=Depends(get_conn)):
+async def advance(
+    body: AdvanceIn,
+    meeting=Depends(meeting_reader),
+    user=Depends(get_current_user),
+    conn=Depends(get_conn),
+):
     _require_facilitator(meeting, user)
     _require_active(meeting)
     if body.section != meeting["current_section"]:  # re-selecting the current section keeps its timer
@@ -132,8 +164,12 @@ async def advance(body: AdvanceIn, meeting=Depends(meeting_reader), user=Depends
     response_model=MeetingState,
     summary="Facilitator sets the timer speed (demo); the timer keeps its reading and changes rate",
 )
-async def set_speed(body: SpeedIn, meeting=Depends(meeting_reader), user=Depends(get_current_user),
-                    conn=Depends(get_conn)):
+async def set_speed(
+    body: SpeedIn,
+    meeting=Depends(meeting_reader),
+    user=Depends(get_current_user),
+    conn=Depends(get_conn),
+):
     _require_facilitator(meeting, user)
     _require_active(meeting)
     now = clock.now()
@@ -148,7 +184,12 @@ async def set_speed(body: SpeedIn, meeting=Depends(meeting_reader), user=Depends
     response_class=Response,
     summary="Rate 1-10 during Conclude (attending Admins and Team Members; can change until the end)",
 )
-async def rate(body: RatingIn, meeting=Depends(meeting_reader), user=Depends(get_current_user), conn=Depends(get_conn)):
+async def rate(
+    body: RatingIn,
+    meeting=Depends(meeting_reader),
+    user=Depends(get_current_user),
+    conn=Depends(get_conn),
+):
     await check_team_access(conn, user, meeting["team_id"], write=True)  # observers can't rate
     if not await conn.fetchval("SELECT 1 FROM meeting_attendees WHERE meeting_id = $1 AND user_id = $2",
                                meeting["id"], user["id"]):
@@ -167,7 +208,11 @@ async def rate(body: RatingIn, meeting=Depends(meeting_reader), user=Depends(get
     response_model=MeetingSummary,
     summary="Facilitator ends the meeting; its summary is computed once and stored",
 )
-async def end(meeting=Depends(meeting_reader), user=Depends(get_current_user), conn=Depends(get_conn)):
+async def end(
+    meeting=Depends(meeting_reader),
+    user=Depends(get_current_user),
+    conn=Depends(get_conn),
+):
     _require_facilitator(meeting, user)
     async with conn.transaction():
         # WHERE ended_at IS NULL: a concurrent second end gets 409 instead of overwriting the first

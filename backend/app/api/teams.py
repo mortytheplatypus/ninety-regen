@@ -19,7 +19,10 @@ router = APIRouter(prefix="/api", tags=["team"])
 # shortcut: each read loads the whole team via load_team (a few small queries); add per-section queries if teams grow.
 
 
-async def _user_names(conn, company_id: str) -> dict[str, str]:
+async def _user_names(
+    conn,
+    company_id: str,
+) -> dict[str, str]:
     return {r["id"]: r["name"] for r in await conn.fetch("SELECT id, name FROM users WHERE company_id = $1", company_id)}
 
 
@@ -28,7 +31,10 @@ async def _user_names(conn, company_id: str) -> dict[str, str]:
     response_model=list[Member],
     summary="Users in the caller's company (names for summaries)",
 )
-async def users(user=Depends(get_current_user), conn=Depends(get_conn)):
+async def users(
+    user=Depends(get_current_user),
+    conn=Depends(get_conn),
+):
     return [dict(r) for r in await conn.fetch(
         "SELECT id, name, role FROM users WHERE company_id = $1 ORDER BY id", user["company_id"])]
 
@@ -38,7 +44,10 @@ async def users(user=Depends(get_current_user), conn=Depends(get_conn)):
     response_model=Me,
     summary="The current user and the teams they can open",
 )
-async def me(user=Depends(get_current_user), conn=Depends(get_conn)):
+async def me(
+    user=Depends(get_current_user),
+    conn=Depends(get_conn),
+):
     if user["role"] == ADMIN:
         teams = await conn.fetch("SELECT id, name FROM teams WHERE company_id = $1 ORDER BY name", user["company_id"])
     else:
@@ -53,7 +62,11 @@ async def me(user=Depends(get_current_user), conn=Depends(get_conn)):
     response_model=list[Member],
     summary="Team members (for owner pickers)",
 )
-async def members(team_id: str, user=Depends(team_reader), conn=Depends(get_conn)):
+async def members(
+    team_id: str,
+    user=Depends(team_reader),
+    conn=Depends(get_conn),
+):
     rows = await conn.fetch(
         "SELECT u.id, u.name, u.role FROM users u JOIN team_memberships m ON m.user_id = u.id "
         "WHERE m.team_id = $1 ORDER BY u.name", team_id)
@@ -65,7 +78,11 @@ async def members(team_id: str, user=Depends(team_reader), conn=Depends(get_conn
     response_model=Scorecard,
     summary="Measurables by week for the last 13 weeks, with status",
 )
-async def scorecard(team_id: str, user=Depends(team_reader), conn=Depends(get_conn)):
+async def scorecard(
+    team_id: str,
+    user=Depends(team_reader),
+    conn=Depends(get_conn),
+):
     now = clock.now()
     data = await load_team(conn, team_id)
     names = await _user_names(conn, user["company_id"])
@@ -93,8 +110,12 @@ async def scorecard(team_id: str, user=Depends(team_reader), conn=Depends(get_co
     response_model=list[Issue],
     summary="Unsolved Issues in Issue order, or solved Issues newest first",
 )
-async def issues(team_id: str, state: Literal["open", "solved"] = "open",
-                 user=Depends(team_reader), conn=Depends(get_conn)):
+async def issues(
+    team_id: str,
+    state: Literal["open", "solved"] = "open",
+    user=Depends(team_reader),
+    conn=Depends(get_conn),
+):
     data = await load_team(conn, team_id)
     names = await _user_names(conn, user["company_id"])
     measurable_names = {m["id"]: m["name"] for m in data["measurables"]}
@@ -119,7 +140,11 @@ async def issues(team_id: str, state: Literal["open", "solved"] = "open",
     response_model=TodoList,
     summary="To-Dos (open first), overdue flags, and last closed week's completion rate",
 )
-async def todos(team_id: str, user=Depends(team_reader), conn=Depends(get_conn)):
+async def todos(
+    team_id: str,
+    user=Depends(team_reader),
+    conn=Depends(get_conn),
+):
     now = clock.now()
     today = company_today(now)
     closed_week = last_closed_week(now)
@@ -142,7 +167,11 @@ async def todos(team_id: str, user=Depends(team_reader), conn=Depends(get_conn))
     response_model=list[Rock],
     summary="Current quarter's Rocks with computed status, progress and Milestones",
 )
-async def rocks(team_id: str, user=Depends(team_reader), conn=Depends(get_conn)):
+async def rocks(
+    team_id: str,
+    user=Depends(team_reader),
+    conn=Depends(get_conn),
+):
     today = company_today(clock.now())
     data = await load_team(conn, team_id)
     names = await _user_names(conn, user["company_id"])
